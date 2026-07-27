@@ -20,16 +20,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Python コンポーネント用（uv）。
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
-
-      # フロントエンド用（bun）。frontend が無い構成では不要なので削除可。
-      - uses: oven-sh/setup-bun@v2
 
       - name: Sync dependencies
         run: make sync
 
       - name: Run CI pipeline (lint / format / type-check / test)
         run: make pipeline
+
+      # 「計算結果はすべて自動生成する」を守るため、生データから再生成して
+      # コミット済みの成果物と一致することを検証する。
+      - name: Verify generated dataset is reproducible
+        run: |
+          make generate
+          git diff --exit-code -- data/generated
+
+      # グラフの PNG は matplotlib / freetype のビルド差で 1 バイト単位の差が出うるため、
+      # 差分が出ても fail させず警告として残す（データセット側は上のステップで厳密に検証済み）。
+      - name: Verify graphs are reproducible
+        continue-on-error: true
+        run: |
+          make plot
+          git diff --exit-code -- graphs
