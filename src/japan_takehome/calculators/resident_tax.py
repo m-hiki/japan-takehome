@@ -64,7 +64,13 @@ def calculate_resident_tax(
     taxable_income: int,
     reduction: TaxReduction | None = None,
 ) -> int:
-    """住民税の年税額（所得割 + 均等割）。"""
+    """住民税の年税額（所得割 + 均等割）。
+
+    所得割が 0 以下になる場合は均等割も課さず 0 を返す。実際の制度では所得割が 0 でも
+    均等割だけが課される「均等割のみ課税」がありうるが、その境目を決める非課税限度額は
+    本データセットの対象外（`docs/assumptions.md`）。対象年収帯（200 万円以上）では
+    所得割が必ず発生するため、この簡略化は生成値に影響しない。
+    """
     levy = calculate_income_levy(brackets, taxable_income)
     levy = max(levy - calculate_adjustment_deduction(params, taxable_income), 0)
     levy = apply_tax_reduction(levy, reduction)

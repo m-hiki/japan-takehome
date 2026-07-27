@@ -69,5 +69,6 @@ class TestResidentTax:
         # 253,800 - 2,500 = 251,300 + 4,000 = 255,300
         assert calculate_resident_tax(_brackets(), _params(per_capita=4_000), 2_538_000) == 255_300
 
-    def test_課税所得がなければ課税されない(self) -> None:
-        assert calculate_resident_tax(_brackets(), _params(), 0) == 0
+    def test_所得割が0なら均等割も課さない(self) -> None:
+        # 非課税限度額を実装しないための簡略化（docs/assumptions.md）。均等割 5,000 円は加算されない。
+        assert calculate_resident_tax(_brackets(), _params(per_capita=5_000), 0) == 0
