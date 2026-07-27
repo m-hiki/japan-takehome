@@ -1,30 +1,28 @@
 # =============================================================================
-# シングルコンポーネント構成の Python プロジェクト定義
-#   - マルチコンポーネント構成にする場合はこのファイルを削除し、
-#     各コンポーネント（batch/backend）配下の pyproject.toml を使う。
-#   - プロジェクト名・パッケージ名（app）は用途に合わせてリネームする。
+# japan-takehome
+#   日本の給与所得者の税・社会保険負担推移データセットを生成するパイプライン。
+#   デプロイ対象を持たない単一の Python プロジェクト。
 # =============================================================================
 [build-system]
 requires = ["uv-build>=0.9"]
 build-backend = "uv_build"
 
 [project]
-name = "app"
+name = "japan-takehome"
 version = "0.1.0"
-description = "テンプレートアプリ（用途に合わせて書き換える）"
+description = "1995〜2025 年の日本の給与所得者の税・社会保険負担推移データセット"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
-    "pydantic>=2.12",
-    "pydantic-settings>=2.12",
-    # AI を使う場合のみ有効化する:
-    # "pydantic-ai==1.57.0",
-    # CLI/バッチにする場合のみ有効化する:
-    # "typer>=0.20",
+    "pydantic>=2.12",  # 制度データ・計算結果のモデル化とバリデーション
+    "typer>=0.20",     # 生成 / 作図の CLI
+    "pandas>=2.2",     # データフレーム・CSV 出力
+    "pyarrow>=17",     # parquet 出力
+    "matplotlib>=3.9", # グラフ生成（PNG を graphs/ にコミット）
 ]
 
 [project.scripts]
-app = "app.main:main"
+japan-takehome = "japan_takehome.main:app"
 
 [dependency-groups]
 dev = [
@@ -32,13 +30,14 @@ dev = [
     "pytest-mock>=3.14",
     "ruff>=0.14",
     "mypy>=1.19",
+    "pandas-stubs>=2.2",
 ]
 
 [tool.uv]
 package = true
 
 [tool.uv.build-backend]
-module-name = "app"
+module-name = "japan_takehome"
 
 [tool.ruff]
 line-length = 120
@@ -46,6 +45,10 @@ target-version = "py313"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "N", "W", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+# テスト名は日本語で意図を書く方針のため、命名規約（N802）は適用しない。
+"test/**" = ["N802"]
 
 [tool.mypy]
 python_version = "3.13"
