@@ -4,6 +4,7 @@
 「コミット済みの成果物が生データから再現できること」を検証する。
 """
 
+from collections.abc import Sequence
 from pathlib import Path
 
 import pandas as pd
@@ -18,6 +19,28 @@ COLUMNS: tuple[str, ...] = tuple(BurdenRow.model_fields)
 """CSV / parquet の列順。`BurdenRow` の定義順をそのまま使う。"""
 
 
+def format_year_ranges(years: Sequence[int]) -> str:
+    """連続する年をまとめて `1995-2006, 2008-2012, 2024` の形に畳む。
+
+    未収録年は 20 件を超えうるため、そのまま列挙するとログが読めなくなる。
+    """
+    ordered = sorted(set(years))
+    if not ordered:
+        return ""
+
+    ranges: list[tuple[int, int]] = []
+    start = previous = ordered[0]
+    for year in ordered[1:]:
+        if year == previous + 1:
+            previous = year
+            continue
+        ranges.append((start, previous))
+        start = previous = year
+    ranges.append((start, previous))
+
+    return ", ".join(str(first) if first == last else f"{first}-{last}" for first, last in ranges)
+
+
 def build_rows(raw_dir: Path) -> list[BurdenRow]:
     """制度データが揃っている年について、全年収帯の計算結果を返す。"""
     system_data = load_system_data(raw_dir)
@@ -27,7 +50,7 @@ def build_rows(raw_dir: Path) -> list[BurdenRow]:
 
     missing = [year for year in TARGET_YEARS if year not in years]
     if missing:
-        logger.warning("制度データが未収録のためスキップした年: %s", ", ".join(map(str, missing)))
+        logger.warning("制度データが未収録のためスキップした年: %d 件（%s）", len(missing), format_year_ranges(missing))
 
     rows: list[BurdenRow] = []
     for year in years:

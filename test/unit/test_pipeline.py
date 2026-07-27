@@ -2,8 +2,34 @@
 
 from pathlib import Path
 
+import pytest
+
 from japan_takehome import pipeline
 from japan_takehome.models.conditions import TARGET_INCOMES
+
+
+class TestFormatYearRanges:
+    @pytest.mark.parametrize(
+        ("years", "expected"),
+        [
+            ([], ""),
+            ([2024], "2024"),
+            ([1995, 1996, 1997], "1995-1997"),
+            ([1995, 1997], "1995, 1997"),
+            ([2008, 2010, 2011, 2012, 2024], "2008, 2010-2012, 2024"),
+            ([2012, 2010, 2011], "2010-2012"),  # 順不同でも畳める
+        ],
+    )
+    def test_連続する年をまとめる(self, years: list[int], expected: str) -> None:
+        assert pipeline.format_year_ranges(years) == expected
+
+    def test_未収録年をそのまま列挙するより短くなる(self) -> None:
+        missing = [*range(1995, 2007), *range(2008, 2013), *range(2014, 2020), *range(2021, 2025)]
+
+        formatted = pipeline.format_year_ranges(missing)
+
+        assert formatted == "1995-2006, 2008-2012, 2014-2019, 2021-2024"
+        assert len(formatted) < len(", ".join(map(str, missing)))
 
 
 class TestGenerate:
