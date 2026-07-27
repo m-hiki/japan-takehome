@@ -1,0 +1,73 @@
+# データ出典
+
+`data/raw` の各 CSV は行ごとに `source` 列を持ち、その値の根拠を記録している。
+ここでは出典元の一覧・取得日・利用条件をまとめる。**取得日はいずれも 2026-07-27。**
+
+## 出典元
+
+| 機関 | 資料 | URL | 使っている項目 |
+|---|---|---|---|
+| 全国健康保険協会（協会けんぽ） | 都道府県毎の保険料額表 | <https://www.kyoukaikenpo.or.jp/g7/cat330/sb3150/> | 健康保険料率（東京都）、健康保険の標準報酬月額等級表 |
+| 全国健康保険協会 | 協会けんぽ東京支部 | <https://www.kyoukaikenpo.or.jp/shibu/tokyo/> | 健康保険料率（東京都） |
+| 日本年金機構 | 厚生年金保険料率と標準報酬月額等級の変遷表 | <https://www.nenkin.go.jp/service/kounen/hokenryo/ryogaku/20140710.html> | 厚生年金保険料率、厚生年金の標準報酬月額等級表 |
+| 日本年金機構 | 厚生年金保険料額表 | <https://www.nenkin.go.jp/service/kounen/hokenryo/ryogaku/ryogakuhyo/index.html> | 厚生年金保険料率 |
+| 厚生労働省 | 雇用保険料率について | <https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000108634.html> | 雇用保険料率（一般の事業・労働者負担） |
+| 厚生労働省 | 政府管掌健康保険関係資料 | <https://www.mhlw.go.jp/bunya/iryouhoken/database/seido/dl/gaiyou.pdf> | 政府管掌健康保険の保険料率（2009 年 8 月以前） |
+| 国税庁 | No.2260 所得税の税率 | <https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/2260.htm> | 所得税の速算表 |
+| 国税庁 | 令和 7 年度税制改正による所得税の基礎控除の見直し等について | <https://www.nta.go.jp/users/gensen/2025kiso/index.htm> | 2025 年分の基礎控除・給与所得控除 |
+| 国税庁 | 給与所得控除・基礎控除・復興特別所得税に関する各タックスアンサー | <https://www.nta.go.jp/taxes/shiraberu/taxanswer/> | 給与所得控除、基礎控除、復興特別所得税 |
+| 総務省 | 地方税制度｜個人住民税 | <https://www.soumu.go.jp/main_sosiki/jichi_zeisei/czaisei/czaisei_seido/150790_06.html> | 住民税の所得割・均等割・調整控除 |
+| 東京都主税局 | 個人住民税 | <https://www.tax.metro.tokyo.lg.jp/kazei/life/kojin_ju> | 東京都特別区の均等割・所得割 |
+| 財務省 | 個人所得課税の税率等の推移 | <https://www.mof.go.jp/tax_policy/summary/income/033.pdf> | 税率構造の変遷の確認 |
+
+## ファイルと出典の対応
+
+| ファイル | 主な出典 |
+|---|---|
+| `health_insurance_rate.csv` | 全国健康保険協会（2010 年以降）／厚生労働省・社会保険庁（政管健保時代） |
+| `pension_rate.csv` | 日本年金機構、厚生労働省 |
+| `employment_insurance_rate.csv` | 厚生労働省 |
+| `standard_remuneration.csv` | 日本年金機構（厚生年金）／全国健康保険協会（健康保険） |
+| `salary_income_deduction.csv` | 国税庁 |
+| `basic_deduction.csv` | 国税庁（所得税）／総務省・東京都主税局（住民税） |
+| `income_tax_brackets.csv` | 国税庁 |
+| `resident_tax_brackets.csv` | 総務省 |
+| `resident_tax_params.csv` | 東京都主税局、総務省 |
+| `special_income_tax.csv` | 国税庁 |
+| `tax_reduction.csv` | 国税庁、総務省（現時点で該当年なし・空ファイル） |
+
+## 未収録年と必要な出典
+
+Issue #1 の対象期間は 1995〜2025 年だが、現在収録済みの年は **2007・2013・2020・2025** である。
+未収録年を追加するには、その年について以下を一次資料で確定する必要がある。
+
+| 期間 | 追加時に確定が必要な項目 |
+|---|---|
+| 1995〜2006 年 | 健康保険（政管健保）の標準報酬月額等級表（2007 年 4 月改正前）、雇用保険料率（2004 年度より前）、住民税の累進税率・均等割額（東京都特別区）、定率減税（1999〜2006 年）・特別減税（1995 年）の率と上限、所得税速算表（1995〜1998 年の 5 段階／1999〜2006 年の 4 段階） |
+| 2008〜2012 年 | 協会けんぽ東京支部の年度別料率（2009 年 9 月の都道府県別料率移行を含む）、厚生年金の年度別料率 |
+| 2014〜2019 年 | 協会けんぽ東京支部の年度別料率、厚生年金の年度別料率（2017 年 9 月に 18.3% で固定） |
+| 2021〜2024 年 | 協会けんぽ東京支部の年度別料率、雇用保険料率（2022 年度は年度途中で改定）、2024 年の定額減税 |
+
+計算ロジックは年による分岐を持たないため、追加作業は `data/raw` への行追加と
+`test/unit/test_loaders.py` の `EXPECTED_YEARS` 更新だけで完結する。
+
+## 利用条件
+
+### 元データ（公的機関の公表資料）
+
+本プロジェクトが参照した制度データは、いずれも日本の公的機関が公表している情報である。
+多くは[政府標準利用規約（第 2.0 版）](https://www.digital.go.jp/resources/open_data/public_data_license_v1.0)
+または各機関のサイト利用規約に基づき、**出典を明示すれば複製・改変・再配布が可能**とされている。
+
+- 二次利用の可否と条件は機関ごとに異なるため、再配布する場合は上表の各 URL の利用規約を必ず確認する。
+- 本リポジトリは制度データを**そのまま転載するのではなく、計算に必要な数値を抽出して構造化**している。
+
+### 本リポジトリの成果物
+
+- **コード**（`src/`・`test/`）: MIT License（[`LICENSE`](../LICENSE)）
+- **生成データセット**（`data/generated/`）・**グラフ**（`graphs/`）: MIT License の下で提供するが、
+  利用の際は本リポジトリと、上表の元データの出典を併記することを推奨する。
+
+制度データの解釈・端数処理には [`docs/assumptions.md`](./assumptions.md) の前提が含まれる。
+生成値は**公的機関が算出した公式値ではない**。実際の税額・保険料額の確認には
+所轄の税務署・年金事務所・自治体の情報を参照すること。
