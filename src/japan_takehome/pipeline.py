@@ -1,0 +1,57 @@
+"""全年 × 全年収帯を計算し `data/generated` へ出力する。
+
+出力は毎回 `data/raw` から決定的に再生成される。CI は再生成後に `git diff --exit-code` を掛けて
+「コミット済みの成果物が生データから再現できること」を検証する。
+"""
+
+from pathlib import Path
+
+import pandas as pd
+
+from japan_takehome.calculators.takehome import calculate_burden
+from japan_takehome.configs.log import logger
+from japan_takehome.loaders.raw import load_system_data
+from japan_takehome.models.conditions import TARGET_INCOMES, TARGET_YEARS
+from japan_takehome.models.result import BurdenRow
+
+COLUMNS: tuple[str, ...] = tuple(BurdenRow.model_fields)
+"""CSV / parquet の列順。`BurdenRow` の定義順をそのまま使う。"""
+
+
+def build_rows(raw_dir: Path) -> list[BurdenRow]:
+    """制度データが揃っている年について、全年収帯の計算結果を返す。"""
+    system_data = load_system_data(raw_dir)
+    years = [year for year in TARGET_YEARS if year in system_data.available_years]
+    if not years:
+        raise ValueError(f"{raw_dir} に計算可能な年の制度データがない")
+
+    missing = [year for year in TARGET_YEARS if year not in years]
+    if missing:
+        logger.warning("制度データが未収録のためスキップした年: %s", ", ".join(map(str, missing)))
+
+    rows: list[BurdenRow] = []
+    for year in years:
+        system = system_data.for_year(year)
+        rows.extend(calculate_burden(system, income) for income in TARGET_INCOMES)
+    return rows
+
+
+def to_dataframe(rows: list[BurdenRow]) -> pd.DataFrame:
+    """`BurdenRow` の並びをデータフレームへ変換する（列順は `COLUMNS` に固定）。"""
+    frame = pd.DataFrame([row.model_dump() for row in rows], columns=list(COLUMNS))
+    return frame.sort_values(["year", "annual_income"], ignore_index=True)
+
+
+def generate(raw_dir: Path, output_dir: Path) -> pd.DataFrame:
+    """データセットを生成し CSV と parquet を書き出す。"""
+    frame = to_dataframe(build_rows(raw_dir))
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    csv_path = output_dir / "burden_table.csv"
+    parquet_path = output_dir / "burden_table.parquet"
+    frame.to_csv(csv_path, index=False, lineterminator="\n")
+    frame.to_parquet(parquet_path, index=False)
+
+    logger.info("生成: %s（%d 行）", csv_path, len(frame))
+    logger.info("生成: %s", parquet_path)
+    return frame

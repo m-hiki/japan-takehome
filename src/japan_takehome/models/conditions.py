@@ -1,0 +1,47 @@
+"""比較条件。
+
+Issue #1 の「Calculation Conditions」に対応する。全年度で固定し、年による差は制度データ側だけに現れる
+ようにする（データとロジックの分離）。将来の拡張（介護保険・扶養・配偶者・賞与・他都道府県）は
+`Conditions` にフィールドを足して計算関数へ渡す形で吸収する。
+"""
+
+from typing import Final
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class Conditions(BaseModel):
+    """1 人分の比較条件。"""
+
+    model_config = ConfigDict(frozen=True)
+
+    prefecture: str = Field(default="東京都", description="健康保険料率・住民税の基準となる都道府県")
+    health_insurance_provider: str = Field(default="協会けんぽ", description="健康保険の保険者")
+    has_long_term_care_insurance: bool = Field(default=False, description="介護保険第 2 号被保険者か（40 歳以上）")
+    employment_type: str = Field(default="正社員", description="雇用形態")
+    dependents: int = Field(default=0, ge=0, description="扶養親族の数")
+    has_spouse: bool = Field(default=False, description="控除対象配偶者の有無")
+    has_bonus: bool = Field(default=False, description="賞与の有無")
+
+
+DEFAULT_CONDITIONS: Final = Conditions()
+"""Issue #1 で固定された比較条件（東京都・協会けんぽ・40 歳未満・正社員・扶養なし・配偶者なし・賞与なし）。"""
+
+TARGET_YEARS: Final[tuple[int, ...]] = tuple(range(1995, 2026))
+"""対象期間（1995〜2025 年）。制度データが未収録の年は生成時にスキップされる。"""
+
+TARGET_INCOMES: Final[tuple[int, ...]] = (
+    2_000_000,
+    3_000_000,
+    4_000_000,
+    5_000_000,
+    6_000_000,
+    7_000_000,
+    8_000_000,
+    9_000_000,
+    10_000_000,
+    12_000_000,
+    15_000_000,
+    20_000_000,
+)
+"""対象年収（円）。"""

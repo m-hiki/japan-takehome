@@ -1,0 +1,93 @@
+"""1 人分の負担額を組み立てる（社会保険 → 所得税 → 住民税 → 手取り）。
+
+`YearSystem` と年収だけを入力に取り、`BurdenRow` を返す純粋関数。年による分岐を持たず、
+年ごとの差はすべて `YearSystem`（= `data/raw`）側にある。
+"""
+
+from japan_takehome.calculators.income_tax import (
+    calculate_income_tax,
+    calculate_salary_income_deduction,
+    calculate_taxable_income,
+    find_basic_deduction,
+)
+from japan_takehome.calculators.resident_tax import calculate_resident_tax
+from japan_takehome.calculators.social_insurance import (
+    MONTHS_PER_YEAR,
+    calculate_employment_insurance,
+    calculate_health_insurance,
+    calculate_pension_insurance,
+    find_standard_remuneration,
+)
+from japan_takehome.models.result import BurdenRow
+from japan_takehome.models.system import YearSystem
+
+_RATE_DIGITS = 6
+"""率の出力桁数。丸めておかないと環境差が CSV の差分として現れうる。"""
+
+
+def calculate_burden(system: YearSystem, annual_income: int) -> BurdenRow:
+    """ある年・ある年収の負担内訳を計算する。"""
+    if annual_income <= 0:
+        raise ValueError(f"年収は正の値でなければならない: {annual_income}")
+
+    monthly_income = annual_income // MONTHS_PER_YEAR
+
+    standard_health = find_standard_remuneration(system.health_grades, monthly_income)
+    standard_pension = find_standard_remuneration(system.pension_grades, monthly_income)
+
+    health = calculate_health_insurance(system.health_insurance, standard_health)
+    pension = calculate_pension_insurance(system.pension, standard_pension)
+    employment = calculate_employment_insurance(system.employment_insurance, monthly_income)
+    social_insurance_total = health + pension + employment
+
+    salary_deduction = calculate_salary_income_deduction(system.salary_deduction, annual_income)
+
+    # 本条件では給与所得のみのため、合計所得金額 = 給与収入 - 給与所得控除。
+    total_income = annual_income - salary_deduction
+    basic_deduction = find_basic_deduction(system.basic_deduction, total_income)
+
+    taxable_for_income_tax = calculate_taxable_income(
+        annual_income, salary_deduction, social_insurance_total, basic_deduction.income_tax
+    )
+    income_tax = calculate_income_tax(
+        system.income_tax_brackets,
+        taxable_for_income_tax,
+        special_tax=system.special_income_tax,
+        reduction=system.tax_reduction,
+    )
+
+    taxable_for_resident_tax = calculate_taxable_income(
+        annual_income, salary_deduction, social_insurance_total, basic_deduction.resident_tax
+    )
+    resident_tax = calculate_resident_tax(
+        system.resident_tax_brackets,
+        system.resident_tax,
+        taxable_for_resident_tax,
+        reduction=system.tax_reduction,
+    )
+
+    tax_total = income_tax + resident_tax
+    total_burden = social_insurance_total + tax_total
+    take_home = annual_income - total_burden
+
+    return BurdenRow(
+        year=system.year,
+        annual_income=annual_income,
+        monthly_income=monthly_income,
+        health_insurance=health,
+        pension_insurance=pension,
+        employment_insurance=employment,
+        income_tax=income_tax,
+        resident_tax=resident_tax,
+        social_insurance_total=social_insurance_total,
+        tax_total=tax_total,
+        total_burden=total_burden,
+        take_home=take_home,
+        effective_burden_rate=round(total_burden / annual_income, _RATE_DIGITS),
+        take_home_rate=round(take_home / annual_income, _RATE_DIGITS),
+        standard_remuneration_health=standard_health,
+        standard_remuneration_pension=standard_pension,
+        salary_income_deduction=salary_deduction,
+        taxable_income_for_income_tax=taxable_for_income_tax,
+        taxable_income_for_resident_tax=taxable_for_resident_tax,
+    )
