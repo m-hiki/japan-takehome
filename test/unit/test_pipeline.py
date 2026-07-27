@@ -1,0 +1,34 @@
+"""データセット生成のユニットテスト。"""
+
+from pathlib import Path
+
+from japan_takehome import pipeline
+from japan_takehome.models.conditions import TARGET_INCOMES
+
+
+class TestGenerate:
+    def test_収録年すべてを全年収帯で出力する(self, raw_dir: Path, tmp_path: Path) -> None:
+        frame = pipeline.generate(raw_dir, tmp_path)
+
+        years = sorted(frame["year"].unique())
+        assert len(frame) == len(years) * len(TARGET_INCOMES)
+        assert sorted(frame["annual_income"].unique()) == list(TARGET_INCOMES)
+
+    def test_列順はBurdenRowの定義どおり(self, raw_dir: Path, tmp_path: Path) -> None:
+        frame = pipeline.generate(raw_dir, tmp_path)
+
+        assert list(frame.columns) == list(pipeline.COLUMNS)
+        assert frame.columns[:3].tolist() == ["year", "annual_income", "monthly_income"]
+
+    def test_CSVとparquetの両方を書き出す(self, raw_dir: Path, tmp_path: Path) -> None:
+        pipeline.generate(raw_dir, tmp_path)
+
+        assert (tmp_path / "burden_table.csv").is_file()
+        assert (tmp_path / "burden_table.parquet").is_file()
+
+    def test_同じ生データからは同じ結果になる(self, raw_dir: Path, tmp_path: Path) -> None:
+        first = pipeline.generate(raw_dir, tmp_path / "a")
+        second = pipeline.generate(raw_dir, tmp_path / "b")
+
+        assert (tmp_path / "a" / "burden_table.csv").read_bytes() == (tmp_path / "b" / "burden_table.csv").read_bytes()
+        assert first.equals(second)
