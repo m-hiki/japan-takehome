@@ -1,0 +1,35 @@
+# CI: すべてのチェックは Makefile 経由で起動する（`make pipeline`）。
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      # Python コンポーネント用（uv）。
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      # フロントエンド用（bun）。frontend が無い構成では不要なので削除可。
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Sync dependencies
+        run: make sync
+
+      - name: Run CI pipeline (lint / format / type-check / test)
+        run: make pipeline

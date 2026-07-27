@@ -1,0 +1,65 @@
+# =============================================================================
+# シングルコンポーネント構成の Python プロジェクト定義
+#   - マルチコンポーネント構成にする場合はこのファイルを削除し、
+#     各コンポーネント（batch/backend）配下の pyproject.toml を使う。
+#   - プロジェクト名・パッケージ名（app）は用途に合わせてリネームする。
+# =============================================================================
+[build-system]
+requires = ["uv-build>=0.9"]
+build-backend = "uv_build"
+
+[project]
+name = "app"
+version = "0.1.0"
+description = "テンプレートアプリ（用途に合わせて書き換える）"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "pydantic>=2.12",
+    "pydantic-settings>=2.12",
+    # AI を使う場合のみ有効化する:
+    # "pydantic-ai==1.57.0",
+    # CLI/バッチにする場合のみ有効化する:
+    # "typer>=0.20",
+]
+
+[project.scripts]
+app = "app.main:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "pytest-mock>=3.14",
+    "ruff>=0.14",
+    "mypy>=1.19",
+]
+
+[tool.uv]
+package = true
+
+[tool.uv.build-backend]
+module-name = "app"
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W", "UP", "B"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+plugins = ["pydantic.mypy"]
+mypy_path = ["src"]
+explicit_package_bases = true
+
+[[tool.mypy.overrides]]
+module = "test.*"
+disallow_untyped_defs = false
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["test"]
+python_files = ["test_*.py"]
+addopts = ["--strict-markers", "-ra"]

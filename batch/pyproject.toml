@@ -1,0 +1,63 @@
+# batch コンポーネント（typer バッチ）。
+[build-system]
+requires = ["uv-build>=0.9"]
+build-backend = "uv_build"
+
+[project]
+name = "batch"
+version = "0.1.0"
+description = "バッチ処理コンポーネント"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "pydantic>=2.12",
+    "pydantic-settings>=2.12",
+    "typer>=0.20",
+    # AI を使う場合のみ有効化する:
+    # "pydantic-ai==1.57.0",
+]
+
+[project.scripts]
+batch = "batch.main:app"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "pytest-mock>=3.14",
+    "ruff>=0.14",
+    "mypy>=1.19",
+]
+
+[tool.uv]
+package = true
+
+[tool.uv.build-backend]
+module-name = "batch"
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W", "UP", "B"]
+
+[tool.ruff.lint.flake8-bugbear]
+# typer は既定値に typer.Option/Argument を置くのが正しい流儀なので許可する。
+extend-immutable-calls = ["typer.Option", "typer.Argument"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+plugins = ["pydantic.mypy"]
+mypy_path = ["src"]
+explicit_package_bases = true
+
+[[tool.mypy.overrides]]
+module = "test.*"
+disallow_untyped_defs = false
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["test"]
+python_files = ["test_*.py"]
+addopts = ["--strict-markers", "-ra"]

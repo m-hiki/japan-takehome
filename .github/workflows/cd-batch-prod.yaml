@@ -1,0 +1,43 @@
+# CD テンプレート: batch コンポーネントを prod 環境へデプロイ（ECR push）。
+# 事故防止のため prod は手動実行のみ（必要なら release タグ push などに変更する）。
+# GitHub Environment "prod"（承認者を設定推奨）に変数 AWS_ROLE_ARN を設定しておく。
+name: cd-batch-prod
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  AWS_REGION: ap-northeast-1
+  ECR_REPO: CHANGE_ME-batch
+  BUILD_CONTEXT: batch # シングルコンポーネント構成では "." に変更する
+
+jobs:
+  push-image:
+    runs-on: ubuntu-latest
+    environment: prod
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      # build / push のロジックは Makefile に集約している（ローカルからも同じ処理を実行可能）。
+      - name: Build and push image (make image-release)
+        env:
+          REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+        run: |
+          make image-release \
+            REGISTRY="$REGISTRY" \
+            ECR_REPO="$ECR_REPO" \
+            COMPONENT="$BUILD_CONTEXT" \
+            TAG="${GITHUB_SHA}"
