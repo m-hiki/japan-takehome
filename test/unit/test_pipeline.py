@@ -2,9 +2,11 @@
 
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 from japan_takehome import pipeline
+from japan_takehome.loaders.raw import SystemData
 from japan_takehome.models.conditions import TARGET_INCOMES
 
 
@@ -58,3 +60,40 @@ class TestGenerate:
 
         assert (tmp_path / "a" / "burden_table.csv").read_bytes() == (tmp_path / "b" / "burden_table.csv").read_bytes()
         assert first.equals(second)
+
+
+class TestRemunerationGradesExpanded:
+    """正規化した生データを展開した一覧（公式の等級表と見比べるための成果物）。"""
+
+    def test_全ての表を展開して出力する(self, raw_dir: Path, system_data: SystemData, tmp_path: Path) -> None:
+        pipeline.generate(raw_dir, tmp_path)
+        frame = pipeline.build_remuneration_grades(system_data)
+
+        assert (tmp_path / "remuneration_grades_expanded.csv").is_file()
+        assert list(frame.columns) == [
+            "scheme",
+            "valid_from",
+            "grade",
+            "standard_amount",
+            "lower_bound",
+            "upper_bound",
+        ]
+
+    def test_各表で等級番号が1から連番になる(self, system_data: SystemData) -> None:
+        frame = pipeline.build_remuneration_grades(system_data)
+
+        for (scheme, valid_from), group in frame.groupby(["scheme", "valid_from"]):
+            grades = group["grade"].tolist()
+            assert grades == list(range(1, len(grades) + 1)), f"{scheme} {valid_from} の等級番号が飛んでいる"
+
+    def test_各表で区間が隙間なく連続する(self, system_data: SystemData) -> None:
+        # 最低等級は下限なし、最高等級は上限なし、その間は前の等級の上限が次の等級の下限。
+        frame = pipeline.build_remuneration_grades(system_data)
+
+        for (scheme, valid_from), group in frame.groupby(["scheme", "valid_from"]):
+            rows = group.sort_values("grade")
+            assert pd.isna(rows.iloc[0]["lower_bound"])
+            assert pd.isna(rows.iloc[-1]["upper_bound"])
+            uppers = rows["upper_bound"].tolist()[:-1]
+            lowers = rows["lower_bound"].tolist()[1:]
+            assert uppers == lowers, f"{scheme} {valid_from} の区間が連続していない"

@@ -18,7 +18,9 @@ from japan_takehome.models.system import (
     HealthInsuranceRate,
     IncomeTaxBracket,
     PensionRate,
+    RemunerationBoundary,
     RemunerationGrade,
+    RemunerationTable,
     ResidentTaxBracket,
     ResidentTaxParams,
     SalaryDeductionBracket,
@@ -31,7 +33,8 @@ from japan_takehome.models.system import (
 HEALTH_INSURANCE_FILE = "health_insurance_rate.csv"
 PENSION_FILE = "pension_rate.csv"
 EMPLOYMENT_INSURANCE_FILE = "employment_insurance_rate.csv"
-REMUNERATION_FILE = "standard_remuneration.csv"
+REMUNERATION_GRADE_FILE = "remuneration_grades.csv"
+REMUNERATION_TABLE_FILES = {"health": "remuneration_tables_health.csv", "pension": "remuneration_tables_pension.csv"}
 SALARY_DEDUCTION_FILE = "salary_income_deduction.csv"
 BASIC_DEDUCTION_FILE = "basic_deduction.csv"
 INCOME_TAX_FILE = "income_tax_brackets.csv"
@@ -88,7 +91,8 @@ class SystemData(BaseModel):
     health_insurance: dict[int, HealthInsuranceRate]
     pension: dict[int, PensionRate]
     employment_insurance: dict[int, EmploymentInsuranceRate]
-    remuneration: list[RemunerationGrade]
+    remuneration_boundaries: list[RemunerationBoundary]
+    remuneration_tables: dict[str, list[RemunerationTable]]
     salary_deduction: dict[int, list[SalaryDeductionBracket]]
     basic_deduction: dict[int, list[BasicDeductionBracket]]
     income_tax_brackets: dict[int, list[IncomeTaxBracket]]
@@ -112,13 +116,53 @@ class SystemData(BaseModel):
         )
         return sorted(set.intersection(*required))
 
-    def _grades(self, scheme: str, year: int) -> tuple[RemunerationGrade, ...]:
-        """対象年に適用される標準報酬月額表（`valid_from` が年以下で最大のもの）を返す。"""
-        candidates = [g for g in self.remuneration if g.scheme == scheme and g.valid_from <= year]
+    def expand(self, table: RemunerationTable) -> tuple[RemunerationGrade, ...]:
+        """表定義と区切りマスタから等級を組み立てる。
+
+        下限は 1 つ前の等級の上限から導く。最低等級に下限はなく、最高等級に上限はない。
+        """
+        boundaries = sorted(self.remuneration_boundaries, key=lambda b: b.standard_amount)
+        selected = [
+            b
+            for b in boundaries
+            if table.min_amount <= b.standard_amount <= table.max_amount
+            # 択一の等級（92,000 円）は、その表の最低等級であるときだけ使う。
+            and (not b.only_as_minimum or b.standard_amount == table.min_amount)
+        ]
+        if not selected or selected[0].standard_amount != table.min_amount:
+            raise ValueError(f"標準報酬月額 {table.min_amount:,} 円が区切りマスタにない")
+        if selected[-1].standard_amount != table.max_amount:
+            raise ValueError(f"標準報酬月額 {table.max_amount:,} 円が区切りマスタにない")
+
+        grades: list[RemunerationGrade] = []
+        for index, boundary in enumerate(selected):
+            is_last = index == len(selected) - 1
+            if not is_last and boundary.upper_bound is None:
+                raise ValueError(f"標準報酬月額 {boundary.standard_amount:,} 円に上限が登録されていない")
+            grades.append(
+                RemunerationGrade(
+                    grade=index + 1,
+                    standard_amount=boundary.standard_amount,
+                    lower_bound=None if index == 0 else selected[index - 1].upper_bound,
+                    upper_bound=None if is_last else boundary.upper_bound,
+                )
+            )
+        return tuple(grades)
+
+    def table_for(self, scheme: str, year: int) -> RemunerationTable:
+        """対象年に適用される表定義（`valid_from` が年以下で最大のもの）を返す。"""
+        tables = self.remuneration_tables.get(scheme)
+        if tables is None:
+            known = ", ".join(sorted(self.remuneration_tables))
+            raise ValueError(f"標準報酬月額表の制度名が不正: {scheme}（有効な値: {known}）")
+        candidates = [t for t in tables if t.valid_from <= year]
         if not candidates:
             raise ValueError(f"{year} 年に適用できる標準報酬月額表（{scheme}）がない")
-        valid_from = max(g.valid_from for g in candidates)
-        return tuple(sorted((g for g in candidates if g.valid_from == valid_from), key=lambda g: g.grade))
+        return max(candidates, key=lambda t: t.valid_from)
+
+    def _grades(self, scheme: str, year: int) -> tuple[RemunerationGrade, ...]:
+        """対象年に適用される標準報酬月額表を等級の並びとして返す。"""
+        return self.expand(self.table_for(scheme, year))
 
     def for_year(self, year: int) -> YearSystem:
         """1 年分の制度パラメータを組み立てる。"""
@@ -162,7 +206,11 @@ def load_system_data(raw_dir: Path) -> SystemData:
         health_insurance=_by_year(_load(raw_dir / HEALTH_INSURANCE_FILE, HealthInsuranceRate)),
         pension=_by_year(_load(raw_dir / PENSION_FILE, PensionRate)),
         employment_insurance=_by_year(_load(raw_dir / EMPLOYMENT_INSURANCE_FILE, EmploymentInsuranceRate)),
-        remuneration=_load(raw_dir / REMUNERATION_FILE, RemunerationGrade),
+        remuneration_boundaries=_load(raw_dir / REMUNERATION_GRADE_FILE, RemunerationBoundary),
+        remuneration_tables={
+            scheme: _load(raw_dir / filename, RemunerationTable)
+            for scheme, filename in REMUNERATION_TABLE_FILES.items()
+        },
         salary_deduction=_grouped_by_year(_load(raw_dir / SALARY_DEDUCTION_FILE, SalaryDeductionBracket)),
         basic_deduction=_grouped_by_year(_load(raw_dir / BASIC_DEDUCTION_FILE, BasicDeductionBracket)),
         income_tax_brackets=_grouped_by_year(_load(raw_dir / INCOME_TAX_FILE, IncomeTaxBracket)),

@@ -23,33 +23,9 @@ SOURCE = "テスト用"
 def _grades() -> list[RemunerationGrade]:
     """最低等級に下限がなく最高等級に上限がない、3 等級の縮小版。"""
     return [
-        RemunerationGrade(
-            scheme="pension",
-            valid_from=2021,
-            grade=1,
-            lower_bound=None,
-            upper_bound=93_000,
-            standard_amount=88_000,
-            source=SOURCE,
-        ),
-        RemunerationGrade(
-            scheme="pension",
-            valid_from=2021,
-            grade=2,
-            lower_bound=93_000,
-            upper_bound=101_000,
-            standard_amount=98_000,
-            source=SOURCE,
-        ),
-        RemunerationGrade(
-            scheme="pension",
-            valid_from=2021,
-            grade=3,
-            lower_bound=101_000,
-            upper_bound=None,
-            standard_amount=104_000,
-            source=SOURCE,
-        ),
+        RemunerationGrade(grade=1, standard_amount=88_000, lower_bound=None, upper_bound=93_000),
+        RemunerationGrade(grade=2, standard_amount=98_000, lower_bound=93_000, upper_bound=101_000),
+        RemunerationGrade(grade=3, standard_amount=104_000, lower_bound=101_000, upper_bound=None),
     ]
 
 

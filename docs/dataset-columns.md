@@ -1,5 +1,8 @@
 # データセットの列定義
 
+`data/generated` には 2 つのファイルがある。主となるのは `burden_table` で、
+`remuneration_grades_expanded.csv` は正規化して持っている標準報酬月額表を展開した参考用の一覧。
+
 `data/generated/burden_table.csv` と `burden_table.parquet` の列。
 列名は機械可読性を優先して英語の snake_case にしてある。列の定義そのものは
 [`src/japan_takehome/models/result.py`](../src/japan_takehome/models/result.py) の `BurdenRow` が唯一の正で、
@@ -50,6 +53,20 @@ CSV / parquet の列順もそこでのフィールド定義順に一致する。
 
 なお `data/raw/employment_insurance_rate.csv` は事業主負担の料率（`employer_rate`）も
 保持しているが、現時点で出力列には含めていない。雇用主負担分の可視化は別途対応する。
+
+## remuneration_grades_expanded.csv
+
+`data/raw` の区切りマスタと表定義から展開した標準報酬月額表。公式の等級表と見比べるための参考資料で、
+計算には使われない（計算は `data/raw` から直接展開する）。
+
+| 列名 | 説明 |
+|---|---|
+| `scheme` | `health`（健康保険）または `pension`（厚生年金） |
+| `valid_from` | その年の 4 月 1 日時点でこの表が適用される最初の年 |
+| `grade` | 等級番号（表ごとに 1 から連番） |
+| `standard_amount` | 標準報酬月額 |
+| `lower_bound` | 報酬月額の下限（最低等級は空） |
+| `upper_bound` | 報酬月額の上限（最高等級は空） |
 
 ## グラフの英語ラベル対応
 

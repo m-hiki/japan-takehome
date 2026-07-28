@@ -37,7 +37,9 @@
 | `health_insurance_rate.csv` | 全国健康保険協会（2010 年以降）／厚生労働省・社会保険庁（政管健保時代） |
 | `pension_rate.csv` | 日本年金機構、厚生労働省 |
 | `employment_insurance_rate.csv` | 厚生労働省 |
-| `standard_remuneration.csv` | 日本年金機構（厚生年金）／全国健康保険協会（健康保険） |
+| `remuneration_grades.csv` | 日本年金機構・全国健康保険協会（報酬月額の区切りは両制度で共通） |
+| `remuneration_tables_health.csv` | 全国健康保険協会 |
+| `remuneration_tables_pension.csv` | 日本年金機構、厚生労働省（2027 年以降の上限引上げ） |
 | `salary_income_deduction.csv` | 国税庁 |
 | `basic_deduction.csv` | 国税庁（所得税）／総務省・東京都主税局（住民税） |
 | `income_tax_brackets.csv` | 国税庁 |

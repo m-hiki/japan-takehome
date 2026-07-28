@@ -11,7 +11,7 @@ import pandas as pd
 
 from japan_takehome.calculators.takehome import calculate_burden
 from japan_takehome.configs.log import logger
-from japan_takehome.loaders.raw import load_system_data
+from japan_takehome.loaders.raw import SystemData, load_system_data
 from japan_takehome.models.conditions import TARGET_INCOMES, TARGET_YEARS
 from japan_takehome.models.result import BurdenRow
 
@@ -41,12 +41,11 @@ def format_year_ranges(years: Sequence[int]) -> str:
     return ", ".join(str(first) if first == last else f"{first}-{last}" for first, last in ranges)
 
 
-def build_rows(raw_dir: Path) -> list[BurdenRow]:
+def build_rows(system_data: SystemData) -> list[BurdenRow]:
     """制度データが揃っている年について、全年収帯の計算結果を返す。"""
-    system_data = load_system_data(raw_dir)
     years = [year for year in TARGET_YEARS if year in system_data.available_years]
     if not years:
-        raise ValueError(f"{raw_dir} に計算可能な年の制度データがない")
+        raise ValueError("計算可能な年の制度データがない")
 
     missing = [year for year in TARGET_YEARS if year not in years]
     if missing:
@@ -65,9 +64,33 @@ def to_dataframe(rows: list[BurdenRow]) -> pd.DataFrame:
     return frame.sort_values(["year", "annual_income"], ignore_index=True)
 
 
+def build_remuneration_grades(system_data: SystemData) -> pd.DataFrame:
+    """標準報酬月額表を展開した一覧を作る。
+
+    `data/raw` では区切りマスタと表定義に正規化して持っているため、そのままでは
+    公式の等級表と見比べにくい。展開した形を成果物として出しておく。
+    """
+    records = [
+        {
+            "scheme": scheme,
+            "valid_from": table.valid_from,
+            "grade": grade.grade,
+            "standard_amount": grade.standard_amount,
+            "lower_bound": grade.lower_bound,
+            "upper_bound": grade.upper_bound,
+        }
+        for scheme, tables in sorted(system_data.remuneration_tables.items())
+        for table in sorted(tables, key=lambda t: t.valid_from)
+        for grade in system_data.expand(table)
+    ]
+    return pd.DataFrame.from_records(records).astype({"lower_bound": "Int64", "upper_bound": "Int64"})
+
+
 def generate(raw_dir: Path, output_dir: Path) -> pd.DataFrame:
     """データセットを生成し CSV と parquet を書き出す。"""
-    frame = to_dataframe(build_rows(raw_dir))
+    # 読み込みは 1 回だけにする（build_rows と build_remuneration_grades で使い回す）。
+    system_data = load_system_data(raw_dir)
+    frame = to_dataframe(build_rows(system_data))
     output_dir.mkdir(parents=True, exist_ok=True)
 
     csv_path = output_dir / "burden_table.csv"
@@ -75,6 +98,11 @@ def generate(raw_dir: Path, output_dir: Path) -> pd.DataFrame:
     frame.to_csv(csv_path, index=False, lineterminator="\n")
     frame.to_parquet(parquet_path, index=False)
 
+    grades = build_remuneration_grades(system_data)
+    grades_path = output_dir / "remuneration_grades_expanded.csv"
+    grades.to_csv(grades_path, index=False, lineterminator="\n")
+
     logger.info("生成: %s（%d 行）", csv_path, len(frame))
     logger.info("生成: %s", parquet_path)
+    logger.info("生成: %s（%d 行）", grades_path, len(grades))
     return frame
