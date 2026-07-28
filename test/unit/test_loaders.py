@@ -48,12 +48,12 @@ class TestLoadSystemData:
 
 
 class TestEmploymentInsurance:
-    """雇用保険は 2004〜2025 年を収録済み（#4）。他の制度より先行している。"""
+    """雇用保険は対象期間の全年を収録済み（#4）。他の制度より先行している。"""
 
-    def test_2004年から2025年まで欠けなく収録されている(self, system_data: SystemData) -> None:
+    def test_1995年から2025年まで欠けなく収録されている(self, system_data: SystemData) -> None:
         years = sorted(system_data.employment_insurance)
 
-        assert years == list(range(2004, 2026))
+        assert years == list(range(1995, 2026))
 
     def test_事業主負担は労働者負担に雇用保険二事業分を上乗せした率になる(self, system_data: SystemData) -> None:
         # 一般の事業の雇用保険二事業の料率（事業主のみ負担）は 3/1000 か 3.5/1000 のいずれか。
