@@ -54,14 +54,15 @@ WARNING 制度データが未収録のためスキップした年: 27 件（1995
 | `basic_deduction.csv` | 複数 | 基礎控除（合計所得金額で区切る） |
 | `income_tax_brackets.csv` | 複数 | 所得税の速算表 |
 | `resident_tax_brackets.csv` | 複数 | 住民税所得割の速算表 |
-| `resident_tax_params.csv` | 1 | 均等割・調整控除 |
+| `resident_tax_per_capita.csv` | 1 | 均等割 |
+| `resident_tax_adjustment.csv` | 人的控除の数 | 調整控除の基礎（人的控除の差）。**任意**・税源移譲前は行なし |
 | `special_income_tax.csv` | 0 or 1 | 復興特別所得税（**任意**・2013 年以降のみ） |
 | `tax_reduction.csv` | 0 or 1 | 定率減税・特別減税（**任意**） |
 | `remuneration_grades.csv` | — | 報酬月額の区切りマスタ（両制度・全期間で共通） |
 | `remuneration_tables_health.csv` | — | 健康保険の標準報酬月額表の定義（1 版 1 行） |
 | `remuneration_tables_pension.csv` | — | 厚生年金の標準報酬月額表の定義（1 版 1 行） |
 
-「任意」の 2 ファイルは行がなくてもその年は出力される。それ以外は必須。
+「任意」の 3 ファイルは行がなくてもその年は出力される。それ以外は必須。
 
 ここでいう「任意」は**行の有無だけ**を指す。行を足すなら他のファイルと同じく `source` は必須で、
 `test_すべての制度データに出典がある` の検査対象にも含まれる。

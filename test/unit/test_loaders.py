@@ -52,7 +52,8 @@ class TestLoadSystemData:
             *(r for rows in system_data.basic_deduction.values() for r in rows),
             *(r for rows in system_data.income_tax_brackets.values() for r in rows),
             *(r for rows in system_data.resident_tax_brackets.values() for r in rows),
-            *system_data.resident_tax_params.values(),
+            *system_data.resident_tax_per_capita.values(),
+            *(r for rows in system_data.resident_tax_adjustments.values() for r in rows),
             *system_data.special_income_tax.values(),
             *system_data.tax_reduction.values(),
         ]
@@ -190,7 +191,7 @@ class TestResidentTax:
 
     def test_1995年から2025年まで欠けなく収録されている(self, system_data: SystemData) -> None:
         assert sorted(system_data.resident_tax_brackets) == list(range(1995, 2026))
-        assert sorted(system_data.resident_tax_params) == list(range(1995, 2026))
+        assert sorted(system_data.resident_tax_per_capita) == list(range(1995, 2026))
 
     def test_最高税率は15から13を経て一律10になる(self, system_data: SystemData) -> None:
         def top_rate(year: int) -> Decimal:
@@ -222,19 +223,18 @@ class TestResidentTax:
 
     def test_調整控除は税源移譲と同時に始まる(self, system_data: SystemData) -> None:
         # 調整控除は平成19年度分から＝2006 年の所得から。
-        assert system_data.resident_tax_params[2005].has_adjustment_deduction is False
-        assert system_data.resident_tax_params[2006].has_adjustment_deduction is True
-        assert system_data.resident_tax_params[2005].adjustment_deduction_basis == 0
-        assert system_data.resident_tax_params[2006].adjustment_deduction_basis == 50_000
+        assert 2005 not in system_data.resident_tax_adjustments
+        assert [a.difference for a in system_data.resident_tax_adjustments[2006]] == [50_000]
+        assert sorted(system_data.resident_tax_adjustments) == list(range(2006, 2026))
 
     def test_均等割は復興財源の上乗せで5000円になる(self, system_data: SystemData) -> None:
         # 平成26年度分から＝2013 年の所得から。令和6年度以降は森林環境税で同額が続く。
-        levies = {y: system_data.resident_tax_params[y].per_capita for y in (2012, 2013, 2022, 2023, 2025)}
+        levies = {y: system_data.resident_tax_per_capita[y].per_capita for y in (2012, 2013, 2022, 2023, 2025)}
 
         assert levies == {2012: 4_000, 2013: 5_000, 2022: 5_000, 2023: 5_000, 2025: 5_000}
 
     def test_均等割は4000円か5000円しかない(self, system_data: SystemData) -> None:
-        assert {p.per_capita for p in system_data.resident_tax_params.values()} == {4_000, 5_000}
+        assert {p.per_capita for p in system_data.resident_tax_per_capita.values()} == {4_000, 5_000}
 
 
 class TestRemunerationGrades:

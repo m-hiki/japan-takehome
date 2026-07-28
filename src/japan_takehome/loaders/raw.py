@@ -21,8 +21,9 @@ from japan_takehome.models.system import (
     RemunerationBoundary,
     RemunerationGrade,
     RemunerationTable,
+    ResidentTaxAdjustment,
     ResidentTaxBracket,
-    ResidentTaxParams,
+    ResidentTaxPerCapita,
     SalaryDeductionBracket,
     SpecialIncomeTaxRate,
     TaxReduction,
@@ -39,7 +40,8 @@ SALARY_DEDUCTION_FILE = "salary_income_deduction.csv"
 BASIC_DEDUCTION_FILE = "basic_deduction.csv"
 INCOME_TAX_FILE = "income_tax_brackets.csv"
 RESIDENT_TAX_BRACKET_FILE = "resident_tax_brackets.csv"
-RESIDENT_TAX_PARAMS_FILE = "resident_tax_params.csv"
+RESIDENT_TAX_PER_CAPITA_FILE = "resident_tax_per_capita.csv"
+RESIDENT_TAX_ADJUSTMENT_FILE = "resident_tax_adjustment.csv"
 SPECIAL_INCOME_TAX_FILE = "special_income_tax.csv"
 TAX_REDUCTION_FILE = "tax_reduction.csv"
 
@@ -113,7 +115,8 @@ class SystemData(BaseModel):
     basic_deduction: dict[int, list[BasicDeductionBracket]]
     income_tax_brackets: dict[int, list[IncomeTaxBracket]]
     resident_tax_brackets: dict[int, list[ResidentTaxBracket]]
-    resident_tax_params: dict[int, ResidentTaxParams]
+    resident_tax_per_capita: dict[int, ResidentTaxPerCapita]
+    resident_tax_adjustments: dict[int, list[ResidentTaxAdjustment]]
     special_income_tax: dict[int, SpecialIncomeTaxRate]
     tax_reduction: dict[int, TaxReduction]
 
@@ -128,7 +131,7 @@ class SystemData(BaseModel):
             set(self.basic_deduction),
             set(self.income_tax_brackets),
             set(self.resident_tax_brackets),
-            set(self.resident_tax_params),
+            set(self.resident_tax_per_capita),
         )
         # 標準報酬月額表は年ではなく valid_from で持つため、年の集合には現れない。
         # 適用できる表がない年を除いておかないと for_year() で落ちる。
@@ -202,7 +205,7 @@ class SystemData(BaseModel):
                 ("basic_deduction", self.basic_deduction),
                 ("income_tax_brackets", self.income_tax_brackets),
                 ("resident_tax_brackets", self.resident_tax_brackets),
-                ("resident_tax_params", self.resident_tax_params),
+                ("resident_tax_per_capita", self.resident_tax_per_capita),
             )
             if year not in table
         ]
@@ -220,7 +223,8 @@ class SystemData(BaseModel):
             basic_deduction=tuple(self.basic_deduction[year]),
             income_tax_brackets=tuple(self.income_tax_brackets[year]),
             resident_tax_brackets=tuple(self.resident_tax_brackets[year]),
-            resident_tax=self.resident_tax_params[year],
+            resident_tax_per_capita=self.resident_tax_per_capita[year],
+            resident_tax_adjustments=tuple(self.resident_tax_adjustments.get(year, ())),
             special_income_tax=self.special_income_tax.get(year),
             tax_reduction=self.tax_reduction.get(year),
         )
@@ -241,7 +245,8 @@ def load_system_data(raw_dir: Path) -> SystemData:
         basic_deduction=_grouped_by_year(_load(raw_dir / BASIC_DEDUCTION_FILE, BasicDeductionBracket)),
         income_tax_brackets=_grouped_by_year(_load(raw_dir / INCOME_TAX_FILE, IncomeTaxBracket)),
         resident_tax_brackets=_grouped_by_year(_load(raw_dir / RESIDENT_TAX_BRACKET_FILE, ResidentTaxBracket)),
-        resident_tax_params=_by_year(_load(raw_dir / RESIDENT_TAX_PARAMS_FILE, ResidentTaxParams)),
+        resident_tax_per_capita=_by_year(_load(raw_dir / RESIDENT_TAX_PER_CAPITA_FILE, ResidentTaxPerCapita)),
+        resident_tax_adjustments=_grouped_by_year(_load(raw_dir / RESIDENT_TAX_ADJUSTMENT_FILE, ResidentTaxAdjustment)),
         special_income_tax=_by_year(_load(raw_dir / SPECIAL_INCOME_TAX_FILE, SpecialIncomeTaxRate)),
         tax_reduction=_by_year(_load(raw_dir / TAX_REDUCTION_FILE, TaxReduction)),
     )

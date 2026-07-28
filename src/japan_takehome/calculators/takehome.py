@@ -61,7 +61,8 @@ def calculate_burden(system: YearSystem, annual_income: int) -> BurdenRow:
     )
     resident_tax = calculate_resident_tax(
         system.resident_tax_brackets,
-        system.resident_tax,
+        system.resident_tax_per_capita,
+        system.resident_tax_adjustments,
         taxable_for_resident_tax,
         reduction=system.tax_reduction,
     )

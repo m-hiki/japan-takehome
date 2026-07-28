@@ -15,7 +15,12 @@ from collections.abc import Sequence
 from decimal import Decimal
 
 from japan_takehome.calculators.rounding import floor_to, yen_floor
-from japan_takehome.models.system import ResidentTaxBracket, ResidentTaxParams, TaxReduction
+from japan_takehome.models.system import (
+    ResidentTaxAdjustment,
+    ResidentTaxBracket,
+    ResidentTaxPerCapita,
+    TaxReduction,
+)
 
 RESIDENT_TAX_UNIT = 100
 """所得割額は 100 円未満を切り捨てる。"""
@@ -42,11 +47,15 @@ def calculate_income_levy(brackets: Sequence[ResidentTaxBracket], taxable_income
     raise ValueError(f"課税所得 {taxable_income:,} 円に対応する区分が見つからない")
 
 
-def calculate_adjustment_deduction(params: ResidentTaxParams, taxable_income: int) -> int:
-    """調整控除（2007 年の税源移譲に伴う人的控除差の調整）。"""
-    if not params.has_adjustment_deduction or taxable_income <= 0:
+def calculate_adjustment_deduction(adjustments: Sequence[ResidentTaxAdjustment], taxable_income: int) -> int:
+    """調整控除（2007 年の税源移譲に伴う人的控除差の調整）。
+
+    基礎となるのは適用される人的控除の差の**合計**。行が 1 つもない年は税源移譲より前なので
+    調整控除自体が存在しない。
+    """
+    if not adjustments or taxable_income <= 0:
         return 0
-    basis = params.adjustment_deduction_basis
+    basis = sum(adjustment.difference for adjustment in adjustments)
     if taxable_income <= ADJUSTMENT_THRESHOLD:
         return yen_floor(Decimal(min(basis, taxable_income)) * ADJUSTMENT_RATE)
     remainder = basis - (taxable_income - ADJUSTMENT_THRESHOLD)
@@ -63,7 +72,8 @@ def apply_tax_reduction(levy: int, reduction: TaxReduction | None) -> int:
 
 def calculate_resident_tax(
     brackets: Sequence[ResidentTaxBracket],
-    params: ResidentTaxParams,
+    per_capita: ResidentTaxPerCapita,
+    adjustments: Sequence[ResidentTaxAdjustment],
     taxable_income: int,
     reduction: TaxReduction | None = None,
 ) -> int:
@@ -75,8 +85,8 @@ def calculate_resident_tax(
     所得割が必ず発生するため、この簡略化は生成値に影響しない。
     """
     levy = calculate_income_levy(brackets, taxable_income)
-    levy = max(levy - calculate_adjustment_deduction(params, taxable_income), 0)
+    levy = max(levy - calculate_adjustment_deduction(adjustments, taxable_income), 0)
     levy = apply_tax_reduction(levy, reduction)
     if levy <= 0:
         return 0
-    return floor_to(levy, RESIDENT_TAX_UNIT) + params.per_capita
+    return floor_to(levy, RESIDENT_TAX_UNIT) + per_capita.per_capita
