@@ -135,7 +135,11 @@ class SystemData(BaseModel):
         return sorted(year for year in set.intersection(*required) if self._has_all_grade_tables(year))
 
     def _has_all_grade_tables(self, year: int) -> bool:
-        """対象年に適用できる標準報酬月額表が両制度そろっているか。"""
+        """対象年に適用できる標準報酬月額表が、読み込んだ全制度分そろっているか。
+
+        現在の制度は健康保険と厚生年金の 2 つだが、`remuneration_tables` に載っているもの
+        すべてを対象にするため、制度が増えれば自動的に検査対象に入る。
+        """
         return all(any(table.valid_from <= year for table in tables) for tables in self.remuneration_tables.values())
 
     def expand(self, table: RemunerationTable) -> tuple[RemunerationGrade, ...]:
