@@ -32,6 +32,7 @@
 | 国税庁 | 給与所得控除・基礎控除・復興特別所得税に関する各タックスアンサー | <https://www.nta.go.jp/taxes/shiraberu/taxanswer/> | 給与所得控除、基礎控除、復興特別所得税 | 2026-07-27 |
 | 総務省 | これまでの個人住民税の主な改正について（令和 3 年度第 1 回 資料 3） | <https://www.soumu.go.jp/main_content/000767350.pdf> | 均等割の税率改正の推移、所得割の税率の推移、税源移譲 | 2026-07-28 |
 | 総務省 | 地方税制度｜個人住民税 | <https://www.soumu.go.jp/main_sosiki/jichi_zeisei/czaisei/czaisei_seido/150790_06.html> | 住民税の所得割・均等割・調整控除 | 2026-07-27 |
+| 横浜市 | 令和 7 年度税制改正（いわゆる年収の壁への対応）のよくある質問 | <https://www.city.yokohama.lg.jp/kurashi/koseki-zei-hoken/zeikin/y-shizei/kojin-shiminzei-kenminzei/r7kaiseisitumon.html> | 令和 7 年度改正後も住民税の基礎控除が 43 万円で据え置きであること（調整控除の人的控除差 5 万円が不変） | 2026-07-28 |
 | 東京都主税局 | 個人住民税 | <https://www.tax.metro.tokyo.lg.jp/kazei/life/kojin_ju> | 東京都特別区の均等割・所得割 | 2026-07-27 |
 | 財務省 | 個人所得課税の税率等の推移 | <https://www.mof.go.jp/tax_policy/summary/income/033.pdf> | 税率構造の変遷の確認 | 2026-07-27 |
 
