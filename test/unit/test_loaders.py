@@ -73,12 +73,82 @@ class TestEmploymentInsurance:
             assert rate.employer_rate > rate.employee_rate
 
 
+class TestPension:
+    """厚生年金も対象期間の全年を収録済み（#5）。"""
+
+    def test_1995年から2025年まで欠けなく収録されている(self, system_data: SystemData) -> None:
+        years = sorted(system_data.pension)
+
+        assert years == list(range(1995, 2026))
+
+    def test_2005年から2017年は毎年0354パーセントずつ引き上げられる(self, system_data: SystemData) -> None:
+        # 平成16年10月から毎年9月に 3.54/1000 ずつ引き上げる仕組み。基準日が 4 月 1 日なので
+        # データ上は 2005〜2017 年が等差になる。転記ミスがあればここで壊れる。
+        step = Decimal("0.00354")
+        for year in range(2006, 2018):
+            current = system_data.pension[year].total_rate
+            previous = system_data.pension[year - 1].total_rate
+            assert current - previous == step, f"{year} 年の引上げ幅が {current - previous} になっている"
+
+    def test_2018年以降は183パーセントで固定される(self, system_data: SystemData) -> None:
+        for year in range(2018, 2026):
+            assert system_data.pension[year].total_rate == Decimal("0.183")
+
+    def test_総報酬制の導入で2003年に料率が下がる(self, system_data: SystemData) -> None:
+        # 賞与にも同率が課されるようになった分、月額の料率は 17.35% → 13.58% へ下がった。
+        assert system_data.pension[2002].total_rate == Decimal("0.1735")
+        assert system_data.pension[2003].total_rate == Decimal("0.1358")
+
+    def test_全年で労使折半になっている(self, system_data: SystemData) -> None:
+        for rate in system_data.pension.values():
+            assert rate.employee_share == Decimal("0.5")
+
+
 class TestRemunerationGrades:
     def test_適用開始年が対象年以下で最大の表を選ぶ(self, system_data: SystemData) -> None:
-        # 厚生年金は 2000 年版・2016 年版・2020 年版がある。
+        # 厚生年金は 1995 年版・2001 年版・2017 年版・2021 年版がある。
         assert max(g.standard_amount for g in system_data.for_year(2013).pension_grades) == 620_000
         assert max(g.standard_amount for g in system_data.for_year(2020).pension_grades) == 620_000
         assert max(g.standard_amount for g in system_data.for_year(2025).pension_grades) == 650_000
+
+    def test_厚生年金の1995年版は92000円から590000円の30等級(self, system_data: SystemData) -> None:
+        # 平成6年11月〜平成12年9月の表。最低等級が 92,000 円で、2 等級目 98,000 円の下限は
+        # 95,000 円（88,000 円を持つ後年の表では 93,000 円になる）。
+        grades = [g for g in system_data.remuneration if g.scheme == "pension" and g.valid_from == 1995]
+
+        assert len(grades) == 30
+        assert grades[0].standard_amount == 92_000
+        assert grades[0].upper_bound == 95_000
+        assert grades[1].standard_amount == 98_000
+        assert grades[1].lower_bound == 95_000
+        assert grades[-1].standard_amount == 590_000
+
+    def test_厚生年金の等級額は健康保険の部分集合になっている(self, system_data: SystemData) -> None:
+        # 報酬月額から標準報酬月額への対応は両制度で共通で、違うのは
+        # 「どの等級が存在するか」と「等級番号」だけ。
+        system = system_data.for_year(2025)
+        health = {g.standard_amount for g in system.health_grades}
+        pension = {g.standard_amount for g in system.pension_grades}
+
+        assert pension < health
+        assert max(health) == 1_390_000
+        assert max(pension) == 650_000
+
+    def test_施行前の等級表は対象期間の計算に影響しない(self, system_data: SystemData) -> None:
+        # 令和7年 年金制度改正法による上限引上げ（2027 年 9 月〜）を先行して収録しているが、
+        # 対象期間（〜2025 年）の計算には出てこないこと。
+        future = {g.valid_from for g in system_data.remuneration if g.valid_from > 2025}
+
+        assert future == {2028, 2029, 2030}
+        assert max(g.standard_amount for g in system_data.for_year(2025).pension_grades) == 650_000
+
+    def test_上限引上げ後の等級表は35等級で750000円まで(self, system_data: SystemData) -> None:
+        tops = {}
+        for valid_from in (2028, 2029, 2030):
+            grades = [g for g in system_data.remuneration if g.scheme == "pension" and g.valid_from == valid_from]
+            tops[valid_from] = (len(grades), grades[-1].standard_amount)
+
+        assert tops == {2028: (33, 680_000), 2029: (34, 710_000), 2030: (35, 750_000)}
 
     def test_健康保険は2016年版で上限が引き上がる(self, system_data: SystemData) -> None:
         assert max(g.standard_amount for g in system_data.for_year(2013).health_grades) == 1_210_000
