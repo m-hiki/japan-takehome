@@ -27,6 +27,8 @@ class TestLoadSystemData:
             system_data.for_year(1995)
 
     def test_すべての制度データに出典がある(self, system_data: SystemData) -> None:
+        # 任意テーブル（special_income_tax / tax_reduction）も対象に含める。
+        # 行があるなら出典は必須で、「任意」なのは行の有無だけ。
         records = [
             *system_data.health_insurance.values(),
             *system_data.pension.values(),
@@ -37,6 +39,8 @@ class TestLoadSystemData:
             *(r for rows in system_data.income_tax_brackets.values() for r in rows),
             *(r for rows in system_data.resident_tax_brackets.values() for r in rows),
             *system_data.resident_tax_params.values(),
+            *system_data.special_income_tax.values(),
+            *system_data.tax_reduction.values(),
         ]
         assert records
         assert all(record.source.strip() for record in records)
