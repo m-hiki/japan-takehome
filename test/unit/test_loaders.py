@@ -125,6 +125,10 @@ class TestRemunerationGrades:
         assert grades[1].lower_bound == 95_000
         assert grades[-1].standard_amount == 590_000
 
+    def test_制度名が不正ならエラーになる(self, system_data: SystemData) -> None:
+        with pytest.raises(ValueError, match="標準報酬月額表の制度名が不正"):
+            system_data.table_for("kaigo", 2025)
+
     def test_厚生年金の等級額は健康保険の部分集合になっている(self, system_data: SystemData) -> None:
         # 報酬月額から標準報酬月額への対応は両制度で共通で、違うのは
         # 「どの等級が存在するか」と「等級番号」だけ。

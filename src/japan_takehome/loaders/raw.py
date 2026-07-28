@@ -151,7 +151,11 @@ class SystemData(BaseModel):
 
     def table_for(self, scheme: str, year: int) -> RemunerationTable:
         """対象年に適用される表定義（`valid_from` が年以下で最大のもの）を返す。"""
-        candidates = [t for t in self.remuneration_tables[scheme] if t.valid_from <= year]
+        tables = self.remuneration_tables.get(scheme)
+        if tables is None:
+            known = ", ".join(sorted(self.remuneration_tables))
+            raise ValueError(f"標準報酬月額表の制度名が不正: {scheme}（有効な値: {known}）")
+        candidates = [t for t in tables if t.valid_from <= year]
         if not candidates:
             raise ValueError(f"{year} 年に適用できる標準報酬月額表（{scheme}）がない")
         return max(candidates, key=lambda t: t.valid_from)
