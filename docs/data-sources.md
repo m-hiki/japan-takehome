@@ -14,6 +14,7 @@
 | 全国健康保険協会 | 協会けんぽ東京支部 | <https://www.kyoukaikenpo.or.jp/shibu/tokyo/> | 健康保険料率（東京都） | 2026-07-27 |
 | 日本年金機構 | 厚生年金保険料率と標準報酬月額等級の変遷表 | <https://www.nenkin.go.jp/service/kounen/hokenryo/ryogaku/20140710.html> | 厚生年金の標準報酬月額等級表 | 2026-07-28 |
 | 日本年金機構 | 厚生年金保険料率表（第 1 種〜第 7 種の料率沿革） | <https://www.nenkin.go.jp/service/nenkinkiroku/torikumi/sonota/sonota/20120803.files/standard_insurance.pdf> | 1995〜2013 年の厚生年金保険料率 | 2026-07-28 |
+| 厚生労働省 | 厚生年金等の標準報酬月額の上限の段階的引上げについて | <https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000147284_00024.html> | 2027〜2029 年の厚生年金の標準報酬月額上限（施行前） | 2026-07-28 |
 | 日本年金機構 | 厚生年金保険料額表 | <https://www.nenkin.go.jp/service/kounen/hokenryo/ryogaku/ryogakuhyo/index.html> | 2014 年以降の厚生年金保険料率 | 2026-07-28 |
 | 厚生労働省 | 雇用保険料率について | <https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000108634.html> | 雇用保険料率（一般の事業・労働者負担／事業主負担） | 2026-07-28 |
 | 厚生労働省 | 令和 4 年度雇用保険料率のご案内（LL040330保01） | <https://www.mhlw.go.jp/content/000921550.pdf> | 2021・2022 年度の雇用保険料率 | 2026-07-28 |
