@@ -114,7 +114,13 @@ class SystemData(BaseModel):
             set(self.resident_tax_brackets),
             set(self.resident_tax_params),
         )
-        return sorted(set.intersection(*required))
+        # 標準報酬月額表は年ではなく valid_from で持つため、年の集合には現れない。
+        # 適用できる表がない年を除いておかないと for_year() で落ちる。
+        return sorted(year for year in set.intersection(*required) if self._has_all_grade_tables(year))
+
+    def _has_all_grade_tables(self, year: int) -> bool:
+        """対象年に適用できる標準報酬月額表が両制度そろっているか。"""
+        return all(any(table.valid_from <= year for table in tables) for tables in self.remuneration_tables.values())
 
     def expand(self, table: RemunerationTable) -> tuple[RemunerationGrade, ...]:
         """表定義と区切りマスタから等級を組み立てる。

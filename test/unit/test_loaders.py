@@ -23,6 +23,17 @@ class TestLoadSystemData:
             assert system.pension_grades
             assert system.income_tax_brackets
 
+    def test_収録済みの年はすべて計算できる(self, system_data: SystemData) -> None:
+        # available_years に出た年で for_year が落ちないこと。標準報酬月額表は年ではなく
+        # valid_from で持つため、料率だけ揃っていて等級表がない年を弾く必要がある。
+        for year in system_data.available_years:
+            system_data.for_year(year)
+
+    def test_等級表が適用できない年は収録済みに含めない(self, system_data: SystemData) -> None:
+        earliest = min(t.valid_from for t in system_data.remuneration_tables["health"])
+
+        assert all(year >= earliest for year in system_data.available_years)
+
     def test_未収録の年はエラーになる(self, system_data: SystemData) -> None:
         with pytest.raises(ValueError, match="1995 年の制度データが未収録"):
             system_data.for_year(1995)
@@ -72,6 +83,37 @@ class TestEmploymentInsurance:
     def test_労働者負担より事業主負担のほうが大きい(self, system_data: SystemData) -> None:
         for rate in system_data.employment_insurance.values():
             assert rate.employer_rate > rate.employee_rate
+
+
+class TestHealthInsurance:
+    """健康保険は 2003 年を除く 1995〜2025 年を収録済み（#6）。"""
+
+    def test_2003年以外の全年が収録されている(self, system_data: SystemData) -> None:
+        years = sorted(system_data.health_insurance)
+
+        assert years == [y for y in range(1995, 2026) if y != 2003]
+
+    def test_政管健保の時代は全国一律の2水準しかない(self, system_data: SystemData) -> None:
+        # 都道府県単位保険料率は平成21年9月分から。それ以前は全国一律で 8.2% と 8.5% のみ。
+        rates = {rate.total_rate for year, rate in system_data.health_insurance.items() if year <= 2009}
+
+        assert rates == {Decimal("0.082"), Decimal("0.085")}
+
+    def test_協会けんぽへの移行で料率が跳ね上がる(self, system_data: SystemData) -> None:
+        assert system_data.health_insurance[2009].total_rate == Decimal("0.082")
+        assert system_data.health_insurance[2010].total_rate == Decimal("0.0932")
+
+    def test_全年で労使折半になっている(self, system_data: SystemData) -> None:
+        for rate in system_data.health_insurance.values():
+            assert rate.employee_share == Decimal("0.5")
+
+    def test_改正前の等級表は39等級で98000円から980000円(self, system_data: SystemData) -> None:
+        # 平成19年4月改正で上下に各4等級追加して全47等級になった＝改正前は 39 等級。
+        grades = system_data.expand(system_data.table_for("health", 2006))
+
+        assert len(grades) == 39
+        assert grades[0].standard_amount == 98_000
+        assert grades[-1].standard_amount == 980_000
 
 
 class TestPension:
