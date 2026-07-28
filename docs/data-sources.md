@@ -15,9 +15,10 @@
 | 全国健康保険協会 | 平成 22 年度保険料額表（平成 22 年 3 月分から）東京 | <https://www.kyoukaikenpo.or.jp/assets/20100209-182814.pdf> | 2010 年の健康保険料率（全等級から逆算） | 2026-07-28 |
 | 厚生労働省 | 健康保険法等の一部を改正する法律の施行について（平成 18 年 6 月 21 日庁保発第 621001 号） | <https://www.mhlw.go.jp/web/t_doc?dataId=00tb4331&dataType=1&pageNo=1> | 2007 年 3 月以前の健康保険の標準報酬月額等級表（39 等級） | 2026-07-28 |
 | 全国健康保険協会大阪支部 | 協会けんぽ（旧政府管掌健康保険）財政の推移（令和 7 年 10 月 14 日 評議会資料 1-2 別紙 1） | <https://www.kyoukaikenpo.or.jp/shibu/osaka/assets/1014-04.pdf> | 政管健保時代の保険料率の改定月、健康保険の標準報酬の下限引上げ時期 | 2026-07-28 |
-| 日本年金機構 | 厚生年金保険料率と標準報酬月額等級の変遷表 | <https://www.nenkin.go.jp/service/kounen/hokenryo/ryogaku/20140710.html> | 厚生年金の標準報酬月額等級表 | 2026-07-28 |
-| 日本年金機構 | 厚生年金保険料率表（第 1 種〜第 7 種の料率沿革） | <https://www.nenkin.go.jp/service/nenkinkiroku/torikumi/sonota/sonota/20120803.files/standard_insurance.pdf> | 1995〜2013 年の厚生年金保険料率 | 2026-07-28 |
+| 日本年金機構 | 厚生年金保険料率と標準報酬月額等級の変遷表（案内ページ） | <https://www.nenkin.go.jp/service/kounen/hokenryo/ryogaku/20140710.html> | 下記 2 つの PDF の入口 | 2026-07-28 |
+| 日本年金機構 | 厚生年金保険 標準報酬月額等級の変遷（PDF・実データ） | <https://www.nenkin.go.jp/service/kounen/hokenryo/ryogaku/20140710.files/standard_insurance_2.pdf> | 厚生年金の標準報酬月額等級表、報酬月額の区切り（両制度・全期間で共通） | 2026-07-28 |
 | 厚生労働省 | 厚生年金等の標準報酬月額の上限の段階的引上げについて | <https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000147284_00024.html> | 2027〜2029 年の厚生年金の標準報酬月額上限（施行前） | 2026-07-28 |
+| 日本年金機構 | 厚生年金保険料率表（PDF・第 1 種〜第 7 種の料率沿革） | <https://www.nenkin.go.jp/service/nenkinkiroku/torikumi/sonota/sonota/20120803.files/standard_insurance.pdf> | 1995〜2013 年の厚生年金保険料率 | 2026-07-28 |
 | 日本年金機構 | 厚生年金保険料額表 | <https://www.nenkin.go.jp/service/kounen/hokenryo/ryogaku/ryogakuhyo/index.html> | 2014 年以降の厚生年金保険料率 | 2026-07-28 |
 | 厚生労働省 | 雇用保険料率について | <https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000108634.html> | 雇用保険料率（一般の事業・労働者負担／事業主負担） | 2026-07-28 |
 | 厚生労働省 | 令和 4 年度雇用保険料率のご案内（LL040330保01） | <https://www.mhlw.go.jp/content/000921550.pdf> | 2021・2022 年度の雇用保険料率 | 2026-07-28 |
@@ -32,6 +33,9 @@
 | 総務省 | 地方税制度｜個人住民税 | <https://www.soumu.go.jp/main_sosiki/jichi_zeisei/czaisei/czaisei_seido/150790_06.html> | 住民税の所得割・均等割・調整控除 | 2026-07-27 |
 | 東京都主税局 | 個人住民税 | <https://www.tax.metro.tokyo.lg.jp/kazei/life/kojin_ju> | 東京都特別区の均等割・所得割 | 2026-07-27 |
 | 財務省 | 個人所得課税の税率等の推移 | <https://www.mof.go.jp/tax_policy/summary/income/033.pdf> | 税率構造の変遷の確認 | 2026-07-27 |
+
+資料の読み方（マトリクス形式の変遷表、審議会資料の扱いなど）で注意すべき点は
+[`docs/adding-a-year.md`](./adding-a-year.md) の «一次資料を読むときの注意» にまとめてある。
 
 ## ファイルと出典の対応
 
