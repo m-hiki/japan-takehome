@@ -23,6 +23,17 @@ class TestLoadSystemData:
             assert system.pension_grades
             assert system.income_tax_brackets
 
+    def test_収録済みの年はすべて計算できる(self, system_data: SystemData) -> None:
+        # available_years に出た年で for_year が落ちないこと。標準報酬月額表は年ではなく
+        # valid_from で持つため、料率だけ揃っていて等級表がない年を弾く必要がある。
+        for year in system_data.available_years:
+            system_data.for_year(year)
+
+    def test_等級表が適用できない年は収録済みに含めない(self, system_data: SystemData) -> None:
+        earliest = min(t.valid_from for t in system_data.remuneration_tables["health"])
+
+        assert all(year >= earliest for year in system_data.available_years)
+
     def test_未収録の年はエラーになる(self, system_data: SystemData) -> None:
         with pytest.raises(ValueError, match="1995 年の制度データが未収録"):
             system_data.for_year(1995)
@@ -46,6 +57,27 @@ class TestLoadSystemData:
         ]
         assert records
         assert all(record.source.strip() for record in records)
+
+    def test_出典が途中で切れていない(self, system_data: SystemData) -> None:
+        # source に桁区切りのカンマを入れて引用符で囲み忘れると、CSV の列が溢れて
+        # 出典が途中で切れる。閉じ括弧で終わっていることを目印に検出する。
+        sources = [
+            *(t.source for tables in system_data.remuneration_tables.values() for t in tables),
+            *(r.source for r in system_data.health_insurance.values()),
+            *(r.source for r in system_data.pension.values()),
+            *(r.source for r in system_data.employment_insurance.values()),
+        ]
+        for source in sources:
+            assert source.rstrip().endswith(("）", ")")), f"出典が途中で切れている可能性: …{source[-40:]}"
+
+    def test_列数がヘッダーと合わない生データはエラーになる(self, tmp_path: Path) -> None:
+        # カンマを含む値を引用符で囲み忘れた状態を再現する。
+        (tmp_path / "health_insurance_rate.csv").write_text(
+            "year,total_rate,employee_share,source\n2025,0.0991,0.5,下限は 92,000 円\n", encoding="utf-8"
+        )
+
+        with pytest.raises(ValueError, match="列数がヘッダーより多い"):
+            load_system_data(tmp_path)
 
     def test_ファイルがなければエラーになる(self, tmp_path: Path) -> None:
         with pytest.raises(FileNotFoundError, match="制度データが見つからない"):
@@ -72,6 +104,50 @@ class TestEmploymentInsurance:
     def test_労働者負担より事業主負担のほうが大きい(self, system_data: SystemData) -> None:
         for rate in system_data.employment_insurance.values():
             assert rate.employer_rate > rate.employee_rate
+
+
+class TestHealthInsurance:
+    """健康保険も対象期間の全年を収録済み（#6）。"""
+
+    def test_1995年から2025年まで欠けなく収録されている(self, system_data: SystemData) -> None:
+        years = sorted(system_data.health_insurance)
+
+        assert years == list(range(1995, 2026))
+
+    def test_政管健保の時代は全国一律の2水準しかない(self, system_data: SystemData) -> None:
+        # 都道府県単位保険料率は平成21年9月分から。それ以前は全国一律で 8.2% と 8.5% のみ。
+        rates = {rate.total_rate for year, rate in system_data.health_insurance.items() if year <= 2009}
+
+        assert rates == {Decimal("0.082"), Decimal("0.085")}
+
+    def test_協会けんぽへの移行で料率が跳ね上がる(self, system_data: SystemData) -> None:
+        assert system_data.health_insurance[2009].total_rate == Decimal("0.082")
+        assert system_data.health_insurance[2010].total_rate == Decimal("0.0932")
+
+    def test_全年で労使折半になっている(self, system_data: SystemData) -> None:
+        for rate in system_data.health_insurance.values():
+            assert rate.employee_share == Decimal("0.5")
+
+    def test_総報酬制の導入で2003年に月額の料率が下がる(self, system_data: SystemData) -> None:
+        # 賞与にも保険料がかかるようになった分、月額の料率は 8.5% → 8.2% へ。
+        # 賞与を含めた実質では引上げだが、本データセットは賞与なしを前提とするため下がる。
+        assert system_data.health_insurance[2002].total_rate == Decimal("0.085")
+        assert system_data.health_insurance[2003].total_rate == Decimal("0.082")
+
+    def test_等級表は下限の引上げを経て上下に拡大していく(self, system_data: SystemData) -> None:
+        # 1995〜2000: 92,000〜980,000（40）→ 2001〜2006: 98,000〜980,000（39）
+        # → 2007〜2015: 58,000〜1,210,000（47）→ 2016〜: 58,000〜1,390,000（50）
+        shape = {}
+        for year in (1995, 2001, 2007, 2016):
+            grades = system_data.expand(system_data.table_for("health", year))
+            shape[year] = (len(grades), grades[0].standard_amount, grades[-1].standard_amount)
+
+        assert shape == {
+            1995: (40, 92_000, 980_000),
+            2001: (39, 98_000, 980_000),
+            2007: (47, 58_000, 1_210_000),
+            2016: (50, 58_000, 1_390_000),
+        }
 
 
 class TestPension:
