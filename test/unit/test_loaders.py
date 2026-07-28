@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from japan_takehome.calculators.income_tax import apply_brackets
 from japan_takehome.calculators.resident_tax import calculate_income_levy
 from japan_takehome.loaders.raw import SystemData, load_system_data
 
@@ -181,6 +182,50 @@ class TestPension:
     def test_全年で労使折半になっている(self, system_data: SystemData) -> None:
         for rate in system_data.pension.values():
             assert rate.employee_share == Decimal("0.5")
+
+
+class TestIncomeTax:
+    """所得税の速算表と復興特別所得税は対象期間の全年を収録済み（#8）。"""
+
+    def test_1995年から2025年まで欠けなく収録されている(self, system_data: SystemData) -> None:
+        assert sorted(system_data.income_tax_brackets) == list(range(1995, 2026))
+
+    def test_段階数は5から4を経て6そして7になる(self, system_data: SystemData) -> None:
+        # 財務省「所得税の税率構造の推移」の刻み数と一致すること。
+        steps = {y: len(system_data.income_tax_brackets[y]) for y in (1998, 1999, 2006, 2007, 2014, 2015)}
+
+        assert steps == {1998: 5, 1999: 4, 2006: 4, 2007: 6, 2014: 6, 2015: 7}
+
+    def test_最高税率は50から37を経て40そして45になる(self, system_data: SystemData) -> None:
+        def top_rate(year: int) -> Decimal:
+            brackets = system_data.income_tax_brackets[year]
+            return max(brackets, key=lambda b: (b.upper_bound is None, b.upper_bound or 0)).rate
+
+        assert [top_rate(y) for y in (1998, 1999, 2007, 2015)] == [
+            Decimal("0.50"),
+            Decimal("0.37"),
+            Decimal("0.40"),
+            Decimal("0.45"),
+        ]
+
+    @pytest.mark.parametrize("year", [1995, 1999, 2007, 2015, 2025])
+    def test_速算表は区分の境目で連続する(self, system_data: SystemData, year: int) -> None:
+        # 速算表控除額は境目で税額が連続することから導いた値なので、ここが妥当性の担保になる。
+        brackets = system_data.income_tax_brackets[year]
+
+        for bracket in brackets:
+            if bracket.upper_bound is None:
+                continue
+            before = apply_brackets(brackets, bracket.upper_bound)
+            after = apply_brackets(brackets, bracket.upper_bound + 1)
+            assert 0 <= after - before < 100, f"{year} 年の {bracket.upper_bound:,} 円で不連続"
+
+    def test_復興特別所得税は2013年から2025年まで21パーセント(self, system_data: SystemData) -> None:
+        assert sorted(system_data.special_income_tax) == list(range(2013, 2026))
+        assert {r.rate for r in system_data.special_income_tax.values()} == {Decimal("0.021")}
+
+    def test_復興特別所得税は2012年以前にない(self, system_data: SystemData) -> None:
+        assert all(year >= 2013 for year in system_data.special_income_tax)
 
 
 class TestResidentTax:
