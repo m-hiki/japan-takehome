@@ -1,24 +1,32 @@
 # データ出典
 
 `data/raw` の各 CSV は行ごとに `source` 列を持ち、その値の根拠を記録している。
-ここでは出典元の一覧・取得日・利用条件をまとめる。**取得日はいずれも 2026-07-27。**
+ここでは出典元の一覧・取得日・利用条件をまとめる。
+
+取得日は資料ごとに異なる（下表の «取得日» 列）。`data/raw` の `source` 列にも
+同じ日付が入っているので、CSV の行だけを見ても「いつ時点の資料に基づく値か」が分かる。
 
 ## 出典元
 
-| 機関 | 資料 | URL | 使っている項目 |
-|---|---|---|---|
-| 全国健康保険協会（協会けんぽ） | 都道府県毎の保険料額表 | <https://www.kyoukaikenpo.or.jp/g7/cat330/sb3150/> | 健康保険料率（東京都）、健康保険の標準報酬月額等級表 |
-| 全国健康保険協会 | 協会けんぽ東京支部 | <https://www.kyoukaikenpo.or.jp/shibu/tokyo/> | 健康保険料率（東京都） |
-| 日本年金機構 | 厚生年金保険料率と標準報酬月額等級の変遷表 | <https://www.nenkin.go.jp/service/kounen/hokenryo/ryogaku/20140710.html> | 厚生年金保険料率、厚生年金の標準報酬月額等級表 |
-| 日本年金機構 | 厚生年金保険料額表 | <https://www.nenkin.go.jp/service/kounen/hokenryo/ryogaku/ryogakuhyo/index.html> | 厚生年金保険料率 |
-| 厚生労働省 | 雇用保険料率について | <https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000108634.html> | 雇用保険料率（一般の事業・労働者負担） |
-| 厚生労働省 | 政府管掌健康保険関係資料 | <https://www.mhlw.go.jp/bunya/iryouhoken/database/seido/dl/gaiyou.pdf> | 政府管掌健康保険の保険料率（2009 年 8 月以前） |
-| 国税庁 | No.2260 所得税の税率 | <https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/2260.htm> | 所得税の速算表 |
-| 国税庁 | 令和 7 年度税制改正による所得税の基礎控除の見直し等について | <https://www.nta.go.jp/users/gensen/2025kiso/index.htm> | 2025 年分の基礎控除・給与所得控除 |
-| 国税庁 | 給与所得控除・基礎控除・復興特別所得税に関する各タックスアンサー | <https://www.nta.go.jp/taxes/shiraberu/taxanswer/> | 給与所得控除、基礎控除、復興特別所得税 |
-| 総務省 | 地方税制度｜個人住民税 | <https://www.soumu.go.jp/main_sosiki/jichi_zeisei/czaisei/czaisei_seido/150790_06.html> | 住民税の所得割・均等割・調整控除 |
-| 東京都主税局 | 個人住民税 | <https://www.tax.metro.tokyo.lg.jp/kazei/life/kojin_ju> | 東京都特別区の均等割・所得割 |
-| 財務省 | 個人所得課税の税率等の推移 | <https://www.mof.go.jp/tax_policy/summary/income/033.pdf> | 税率構造の変遷の確認 |
+| 機関 | 資料 | URL | 使っている項目 | 取得日 |
+|---|---|---|---|---|
+| 全国健康保険協会（協会けんぽ） | 都道府県毎の保険料額表 | <https://www.kyoukaikenpo.or.jp/g7/cat330/sb3150/> | 健康保険料率（東京都）、健康保険の標準報酬月額等級表 | 2026-07-27 |
+| 全国健康保険協会 | 協会けんぽ東京支部 | <https://www.kyoukaikenpo.or.jp/shibu/tokyo/> | 健康保険料率（東京都） | 2026-07-27 |
+| 日本年金機構 | 厚生年金保険料率と標準報酬月額等級の変遷表 | <https://www.nenkin.go.jp/service/kounen/hokenryo/ryogaku/20140710.html> | 厚生年金保険料率、厚生年金の標準報酬月額等級表 | 2026-07-27 |
+| 日本年金機構 | 厚生年金保険料額表 | <https://www.nenkin.go.jp/service/kounen/hokenryo/ryogaku/ryogakuhyo/index.html> | 厚生年金保険料率 | 2026-07-27 |
+| 厚生労働省 | 雇用保険料率について | <https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000108634.html> | 雇用保険料率（一般の事業・労働者負担／事業主負担） | 2026-07-28 |
+| 厚生労働省 | 令和 4 年度雇用保険料率のご案内（LL040330保01） | <https://www.mhlw.go.jp/content/000921550.pdf> | 2021・2022 年度の雇用保険料率 | 2026-07-28 |
+| 厚生労働省 | 令和 7 年度 雇用保険料率のご案内（LL070207保01） | <https://www.mhlw.go.jp/content/001401966.pdf> | 2025 年度の雇用保険料率 | 2026-07-28 |
+| 厚生労働省 労働政策審議会職業安定分科会雇用保険部会 | 雇用保険料率関係資料（資料 No.2-2）「雇用保険料及び国庫負担の推移」 | <https://www.mhlw.go.jp/stf/shingi/2r9852000000zoo5-att/2r9852000000zoqv.pdf> | 1995〜2003 年度の雇用保険料率（失業等給付分・二事業分の内訳） | 2026-07-28 |
+| 厚生労働省 | 雇用保険率を変更する告示案要綱についての諮問及び答申（平成 14 年 8 月 23 日報道発表） | <https://www.mhlw.go.jp/houdou/2002/08/h0823-2.html> | 2002 年度の雇用保険料率（改定日が年度途中であることの確認） | 2026-07-28 |
+| 茨城労働局職業安定課 | 雇用ニュース 第 226 号（2001 年 2 月）「雇用保険法改正のお知らせ」 | <https://jsite.mhlw.go.jp/ibaraki-roudoukyoku/content/contents/koyou_news_200102.pdf> | 2001 年度の雇用保険料率（労使別の内訳） | 2026-07-28 |
+| 厚生労働省 | 政府管掌健康保険関係資料 | <https://www.mhlw.go.jp/bunya/iryouhoken/database/seido/dl/gaiyou.pdf> | 政府管掌健康保険の保険料率（2009 年 8 月以前） | 2026-07-27 |
+| 国税庁 | No.2260 所得税の税率 | <https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/2260.htm> | 所得税の速算表 | 2026-07-27 |
+| 国税庁 | 令和 7 年度税制改正による所得税の基礎控除の見直し等について | <https://www.nta.go.jp/users/gensen/2025kiso/index.htm> | 2025 年分の基礎控除・給与所得控除 | 2026-07-27 |
+| 国税庁 | 給与所得控除・基礎控除・復興特別所得税に関する各タックスアンサー | <https://www.nta.go.jp/taxes/shiraberu/taxanswer/> | 給与所得控除、基礎控除、復興特別所得税 | 2026-07-27 |
+| 総務省 | 地方税制度｜個人住民税 | <https://www.soumu.go.jp/main_sosiki/jichi_zeisei/czaisei/czaisei_seido/150790_06.html> | 住民税の所得割・均等割・調整控除 | 2026-07-27 |
+| 東京都主税局 | 個人住民税 | <https://www.tax.metro.tokyo.lg.jp/kazei/life/kojin_ju> | 東京都特別区の均等割・所得割 | 2026-07-27 |
+| 財務省 | 個人所得課税の税率等の推移 | <https://www.mof.go.jp/tax_policy/summary/income/033.pdf> | 税率構造の変遷の確認 | 2026-07-27 |
 
 ## ファイルと出典の対応
 
@@ -43,10 +51,12 @@ Issue #1 の対象期間は 1995〜2025 年だが、現在収録済みの年は 
 
 | 期間 | 追加時に確定が必要な項目 |
 |---|---|
-| 1995〜2006 年 | 健康保険（政管健保）の標準報酬月額等級表（2007 年 4 月改正前）、雇用保険料率（2004 年度より前）、住民税の累進税率・均等割額（東京都特別区）、定率減税（1999〜2006 年）・特別減税（1995 年）の率と上限、所得税速算表（1995〜1998 年の 5 段階／1999〜2006 年の 4 段階） |
+| 1995〜2006 年 | 健康保険（政管健保）の標準報酬月額等級表（2007 年 4 月改正前）、住民税の累進税率・均等割額（東京都特別区）、定率減税（1999〜2006 年）・特別減税（1995 年）の率と上限、所得税速算表（1995〜1998 年の 5 段階／1999〜2006 年の 4 段階） |
 | 2008〜2012 年 | 協会けんぽ東京支部の年度別料率（2009 年 9 月の都道府県別料率移行を含む）、厚生年金の年度別料率 |
 | 2014〜2019 年 | 協会けんぽ東京支部の年度別料率、厚生年金の年度別料率（2017 年 9 月に 18.3% で固定） |
-| 2021〜2024 年 | 協会けんぽ東京支部の年度別料率、雇用保険料率（2022 年度は年度途中で改定）、2024 年の定額減税 |
+| 2021〜2024 年 | 協会けんぽ東京支部の年度別料率、2024 年の定額減税 |
+
+**雇用保険料率は 1995〜2025 年の全年を収録済み**（#4）。上表から外れている。
 
 計算ロジックは年による分岐を持たないため、追加作業は `data/raw` への行追加と
 `test/unit/test_loaders.py` の `EXPECTED_YEARS` 更新だけで完結する。

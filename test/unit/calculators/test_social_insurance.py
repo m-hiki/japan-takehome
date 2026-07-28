@@ -88,5 +88,17 @@ class TestPremiums:
 
     def test_雇用保険料は標準報酬月額ではなく実際の月収に掛かる(self) -> None:
         # 416,666 × 0.55% = 2,291.663 → 2,292 円/月 → 27,504 円/年
-        rate = EmploymentInsuranceRate(year=2025, employee_rate=Decimal("0.0055"), source=SOURCE)
+        rate = EmploymentInsuranceRate(
+            year=2025, employee_rate=Decimal("0.0055"), employer_rate=Decimal("0.009"), source=SOURCE
+        )
         assert calculate_employment_insurance(rate, 416_666) == 27_504
+
+    def test_雇用保険料の計算には事業主負担率を使わない(self) -> None:
+        # employer_rate は #12（雇用主負担分の可視化）のために保持しているだけで、
+        # 本人負担の計算結果には影響しない。
+        base = EmploymentInsuranceRate(
+            year=2025, employee_rate=Decimal("0.0055"), employer_rate=Decimal("0.009"), source=SOURCE
+        )
+        doubled = base.model_copy(update={"employer_rate": Decimal("0.018")})
+
+        assert calculate_employment_insurance(base, 416_666) == calculate_employment_insurance(doubled, 416_666)

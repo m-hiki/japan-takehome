@@ -41,9 +41,14 @@ class PensionRate(YearRecord):
 
 
 class EmploymentInsuranceRate(YearRecord):
-    """雇用保険料率（一般の事業）。労働者負担分のみを保持する。"""
+    """雇用保険料率（一般の事業）。
 
-    employee_rate: Decimal = Field(gt=0, description="労働者負担の保険料率")
+    健康保険・厚生年金と違い**労使で料率が異なる**（雇用保険二事業の分は事業主のみが負担する）ため、
+    負担割合ではなく双方の料率をそのまま持つ。
+    """
+
+    employee_rate: Decimal = Field(gt=0, description="労働者負担の保険料率（失業等給付・育児休業給付分）")
+    employer_rate: Decimal = Field(gt=0, description="事業主負担の保険料率（失業等給付分 + 雇用保険二事業分）")
 
 
 class RemunerationGrade(_Record):
