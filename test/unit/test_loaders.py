@@ -1,5 +1,6 @@
 """`data/raw` の読み込みのユニットテスト。"""
 
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -44,6 +45,28 @@ class TestLoadSystemData:
     def test_ファイルがなければエラーになる(self, tmp_path: Path) -> None:
         with pytest.raises(FileNotFoundError, match="制度データが見つからない"):
             load_system_data(tmp_path)
+
+
+class TestEmploymentInsurance:
+    """雇用保険は 2004〜2025 年を収録済み（#4）。他の制度より先行している。"""
+
+    def test_2004年から2025年まで欠けなく収録されている(self, system_data: SystemData) -> None:
+        years = sorted(system_data.employment_insurance)
+
+        assert years == list(range(2004, 2026))
+
+    def test_事業主負担は労働者負担に雇用保険二事業分を上乗せした率になる(self, system_data: SystemData) -> None:
+        # 一般の事業の雇用保険二事業の料率（事業主のみ負担）は 3/1000 か 3.5/1000 のいずれか。
+        # 転記ミスがあればこの不変条件が壊れる。
+        for year, rate in sorted(system_data.employment_insurance.items()):
+            business_levy = rate.employer_rate - rate.employee_rate
+            assert business_levy in (Decimal("0.003"), Decimal("0.0035")), (
+                f"{year} 年の雇用保険二事業の料率が {business_levy} になっている"
+            )
+
+    def test_労働者負担より事業主負担のほうが大きい(self, system_data: SystemData) -> None:
+        for rate in system_data.employment_insurance.values():
+            assert rate.employer_rate > rate.employee_rate
 
 
 class TestRemunerationGrades:
