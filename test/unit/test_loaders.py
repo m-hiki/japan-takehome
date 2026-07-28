@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from japan_takehome.calculators.resident_tax import calculate_income_levy
 from japan_takehome.loaders.raw import SystemData, load_system_data
 
 EXPECTED_YEARS = [2007, 2013, 2020, 2025]
@@ -179,6 +180,61 @@ class TestPension:
     def test_全年で労使折半になっている(self, system_data: SystemData) -> None:
         for rate in system_data.pension.values():
             assert rate.employee_share == Decimal("0.5")
+
+
+class TestResidentTax:
+    """住民税も対象期間の全年を収録済み（#7）。
+
+    年 N の行は「年 N の所得に課される住民税」＝ 年度 N+1 の制度（`docs/assumptions.md`）。
+    """
+
+    def test_1995年から2025年まで欠けなく収録されている(self, system_data: SystemData) -> None:
+        assert sorted(system_data.resident_tax_brackets) == list(range(1995, 2026))
+        assert sorted(system_data.resident_tax_params) == list(range(1995, 2026))
+
+    def test_最高税率は15から13を経て一律10になる(self, system_data: SystemData) -> None:
+        def top_rate(year: int) -> Decimal:
+            brackets = system_data.resident_tax_brackets[year]
+            return max(brackets, key=lambda b: (b.upper_bound is None, b.upper_bound or 0)).rate
+
+        # 平成11年度の恒久的減税で 15% → 13%、平成19年度の税源移譲で一律 10%。
+        assert [top_rate(y) for y in (1997, 1998, 2005, 2006)] == [
+            Decimal("0.15"),
+            Decimal("0.13"),
+            Decimal("0.13"),
+            Decimal("0.10"),
+        ]
+
+    def test_税源移譲後は単一区分になる(self, system_data: SystemData) -> None:
+        for year in range(1995, 2006):
+            assert len(system_data.resident_tax_brackets[year]) == 3
+        for year in range(2006, 2026):
+            assert len(system_data.resident_tax_brackets[year]) == 1
+
+    @pytest.mark.parametrize("year", [1995, 1998, 2006, 2025])
+    def test_速算表は区分の境目で連続する(self, system_data: SystemData, year: int) -> None:
+        brackets = system_data.resident_tax_brackets[year]
+
+        for edge in (2_000_000, 7_000_000):
+            before = calculate_income_levy(brackets, edge)
+            after = calculate_income_levy(brackets, edge + 1)
+            assert 0 <= after - before < 100, f"{year} 年の {edge:,} 円で不連続"
+
+    def test_調整控除は税源移譲と同時に始まる(self, system_data: SystemData) -> None:
+        # 調整控除は平成19年度分から＝2006 年の所得から。
+        assert system_data.resident_tax_params[2005].has_adjustment_deduction is False
+        assert system_data.resident_tax_params[2006].has_adjustment_deduction is True
+        assert system_data.resident_tax_params[2005].adjustment_deduction_basis == 0
+        assert system_data.resident_tax_params[2006].adjustment_deduction_basis == 50_000
+
+    def test_均等割は復興財源の上乗せで5000円になる(self, system_data: SystemData) -> None:
+        # 平成26年度分から＝2013 年の所得から。令和6年度以降は森林環境税で同額が続く。
+        levies = {y: system_data.resident_tax_params[y].per_capita for y in (2012, 2013, 2022, 2023, 2025)}
+
+        assert levies == {2012: 4_000, 2013: 5_000, 2022: 5_000, 2023: 5_000, 2025: 5_000}
+
+    def test_均等割は4000円か5000円しかない(self, system_data: SystemData) -> None:
+        assert {p.per_capita for p in system_data.resident_tax_params.values()} == {4_000, 5_000}
 
 
 class TestRemunerationGrades:
