@@ -28,11 +28,24 @@
 
 ### 標準報酬月額
 
-月収を等級表（[`data/raw/standard_remuneration.csv`](../data/raw/standard_remuneration.csv)）に
-当てはめて求める。区分は「下限以上・上限未満」。最低等級に下限はなく、最高等級に上限はない
-（上限を超える月収はすべて最高等級で頭打ちになる）。
+月収を等級表に当てはめて求める。区分は「下限以上・上限未満」。最低等級に下限はなく、
+最高等級に上限はない（上限を超える月収はすべて最高等級で頭打ちになる）。
 
 健康保険と厚生年金では等級表が異なり、改定時期も異なるため別々に引く。
+
+等級表は生データでは 2 段構えで持っている。報酬月額から標準報酬月額への対応は両制度・
+全期間で共通なので、区切りは 1 つのマスタにまとめ、期間ごとの表はその範囲だけを指定する。
+
+| ファイル | 内容 |
+|---|---|
+| [`data/raw/remuneration_grades.csv`](../data/raw/remuneration_grades.csv) | 標準報酬月額ごとの報酬月額の上限（区切りマスタ） |
+| [`data/raw/remuneration_tables_health.csv`](../data/raw/remuneration_tables_health.csv) | 健康保険の表の定義（適用期間と等級の範囲） |
+| [`data/raw/remuneration_tables_pension.csv`](../data/raw/remuneration_tables_pension.csv) | 厚生年金の表の定義（同上） |
+
+下限は保持せず、表の中で 1 つ前の等級の上限から導く。展開後の等級表は
+[`data/generated/remuneration_grades_expanded.csv`](../data/generated/remuneration_grades_expanded.csv)
+に出力されるので、公式の等級表と見比べるときはそちらを使う。
+詳細は [`docs/adding-a-year.md`](./adding-a-year.md) を参照。
 
 ### 健康保険料・厚生年金保険料
 
