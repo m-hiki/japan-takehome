@@ -19,6 +19,7 @@
 未収録年を追加するのに必要な出典は
 [`docs/data-sources.md`](docs/data-sources.md) の «未収録年と必要な出典» にまとめてある。
 計算ロジックは年による分岐を持たないため、追加作業は `data/raw` への行追加で完結する。
+手順は [`docs/adding-a-year.md`](docs/adding-a-year.md) を参照。
 
 ## 成果物
 
@@ -86,6 +87,7 @@ japan-takehome/
 | [`docs/changelog-system.md`](docs/changelog-system.md) | 制度変更履歴 |
 | [`docs/dataset-columns.md`](docs/dataset-columns.md) | 生成データセットの列定義 |
 | [`docs/architecture.md`](docs/architecture.md) | 構成と設計上の約束 |
+| [`docs/adding-a-year.md`](docs/adding-a-year.md) | 対象年を追加するときの手順とチェックリスト |
 
 ## 注意
 
