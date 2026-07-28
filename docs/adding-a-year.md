@@ -57,18 +57,40 @@ WARNING 制度データが未収録のためスキップした年: 27 件（1995
 | `resident_tax_params.csv` | 1 | 均等割・調整控除 |
 | `special_income_tax.csv` | 0 or 1 | 復興特別所得税（**任意**・2013 年以降のみ） |
 | `tax_reduction.csv` | 0 or 1 | 定率減税・特別減税（**任意**） |
-| `standard_remuneration.csv` | — | 標準報酬月額等級表（年ではなく `valid_from` で管理） |
+| `remuneration_grades.csv` | — | 報酬月額の区切りマスタ（両制度・全期間で共通） |
+| `remuneration_tables_health.csv` | — | 健康保険の標準報酬月額表の定義（1 版 1 行） |
+| `remuneration_tables_pension.csv` | — | 厚生年金の標準報酬月額表の定義（1 版 1 行） |
 
 「任意」の 2 ファイルは行がなくてもその年は出力される。それ以外は必須。
 
 ここでいう「任意」は**行の有無だけ**を指す。行を足すなら他のファイルと同じく `source` は必須で、
 `test_すべての制度データに出典がある` の検査対象にも含まれる。
 
-### `standard_remuneration.csv` の `valid_from`
+### 標準報酬月額表の持ち方
 
-年ごとではなく**適用期間ごと**に表を持ち、`valid_from` が対象年以下で最大の表が選ばれる。
+等級を全部並べるのではなく、**区切りマスタ**と**表の定義**に分けて持つ。
+
+```
+remuneration_grades.csv          標準報酬月額 → 報酬月額の上限（51 行・両制度で共通）
+remuneration_tables_pension.csv  valid_from,min_amount,max_amount,source（1 版 1 行）
+```
+
+報酬月額から標準報酬月額への対応は健康保険と厚生年金で共通で、期間によっても変わらない。
+期間ごとに変わるのは「どの等級が存在するか」だけなので、**表を 1 版増やす作業は 1 行の追加**で済む。
+
+```csv
+1995,92000,590000,日本年金機構「…変遷」平成6年11月〜平成12年9月（30等級）
+```
+
+下限は持たない。**1 つ前の等級の上限から導く**ので、88,000 円と 92,000 円のように
+択一で使われる等級があっても矛盾しない（98,000 円の下限は前の等級に応じて
+93,000 円にも 95,000 円にもなる）。92,000 円のように最低等級としてしか現れない額は
+マスタで `only_as_minimum=True` にしておく。
+
+展開後の等級表は `data/generated/remuneration_grades_expanded.csv` に出力されるので、
+公式の等級表と見比べるときはそちらを使う。
+
 `valid_from` は「その年の **4 月 1 日時点**でこの表が適用される最初の年」。
-
 厚生年金の改定は 9〜10 月施行なので、施行年の**翌年**が `valid_from` になる
 （令和2年9月施行の表 → `valid_from=2021`）。健康保険は 4 月施行なので施行年がそのまま入る。
 
@@ -152,7 +174,7 @@ git diff -- data/generated/burden_table.csv | grep '^-' | grep -v '^---'
 | 症状 | 原因 |
 |---|---|
 | 追加したのに年が増えない | どれかのテーブルに行が無い。`make generate` の警告で欠けている年を確認 |
-| 既存年の値が変わった | `standard_remuneration.csv` の `valid_from` が既存年に食い込んでいる |
+| 既存年の値が変わった | `remuneration_tables_*.csv` の `valid_from` が既存年に食い込んでいる |
 | 速算表の境目で税額が飛ぶ | 控除額の誤り。境界値（`upper_bound` ちょうど）でテストする |
 | 端数が 1 円ずれる | 丸めの位置。`docs/formulas.md` の «端数処理の一覧» を確認 |
 | CI のグラフ検証が赤い | 既知の挙動。OS 差でバイト一致しない（`docs/architecture.md`）。CI 全体は成功する |

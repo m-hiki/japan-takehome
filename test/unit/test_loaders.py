@@ -34,7 +34,8 @@ class TestLoadSystemData:
             *system_data.health_insurance.values(),
             *system_data.pension.values(),
             *system_data.employment_insurance.values(),
-            *system_data.remuneration,
+            *system_data.remuneration_boundaries,
+            *(t for tables in system_data.remuneration_tables.values() for t in tables),
             *(r for rows in system_data.salary_deduction.values() for r in rows),
             *(r for rows in system_data.basic_deduction.values() for r in rows),
             *(r for rows in system_data.income_tax_brackets.values() for r in rows),
@@ -114,7 +115,8 @@ class TestRemunerationGrades:
     def test_厚生年金の1995年版は92000円から590000円の30等級(self, system_data: SystemData) -> None:
         # 平成6年11月〜平成12年9月の表。最低等級が 92,000 円で、2 等級目 98,000 円の下限は
         # 95,000 円（88,000 円を持つ後年の表では 93,000 円になる）。
-        grades = [g for g in system_data.remuneration if g.scheme == "pension" and g.valid_from == 1995]
+        # 1995 年は他の制度データが未収録で for_year を通せないため、表定義から直接展開する。
+        grades = system_data.expand(system_data.table_for("pension", 1995))
 
         assert len(grades) == 30
         assert grades[0].standard_amount == 92_000
@@ -137,16 +139,18 @@ class TestRemunerationGrades:
     def test_施行前の等級表は対象期間の計算に影響しない(self, system_data: SystemData) -> None:
         # 令和7年 年金制度改正法による上限引上げ（2027 年 9 月〜）を先行して収録しているが、
         # 対象期間（〜2025 年）の計算には出てこないこと。
-        future = {g.valid_from for g in system_data.remuneration if g.valid_from > 2025}
+        future = {t.valid_from for t in system_data.remuneration_tables["pension"] if t.valid_from > 2025}
 
         assert future == {2028, 2029, 2030}
         assert max(g.standard_amount for g in system_data.for_year(2025).pension_grades) == 650_000
 
     def test_上限引上げ後の等級表は35等級で750000円まで(self, system_data: SystemData) -> None:
         tops = {}
-        for valid_from in (2028, 2029, 2030):
-            grades = [g for g in system_data.remuneration if g.scheme == "pension" and g.valid_from == valid_from]
-            tops[valid_from] = (len(grades), grades[-1].standard_amount)
+        for table in system_data.remuneration_tables["pension"]:
+            if table.valid_from < 2028:
+                continue
+            grades = system_data.expand(table)
+            tops[table.valid_from] = (len(grades), grades[-1].standard_amount)
 
         assert tops == {2028: (33, 680_000), 2029: (34, 710_000), 2030: (35, 750_000)}
 

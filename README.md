@@ -26,6 +26,7 @@
 - データセット: [`data/generated/burden_table.csv`](data/generated/burden_table.csv) /
   [`burden_table.parquet`](data/generated/burden_table.parquet)（列の定義は
   [`docs/dataset-columns.md`](docs/dataset-columns.md)）
+- 標準報酬月額表（参考）: [`data/generated/remuneration_grades_expanded.csv`](data/generated/remuneration_grades_expanded.csv)
 - グラフ: [`graphs/`](graphs/)
   - `effective_burden_rate_trend.png` … 年収帯別の実効負担率の推移
   - `take_home_rate_trend.png` … 年収帯別の手取り率の推移

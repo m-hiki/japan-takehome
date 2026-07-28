@@ -5,11 +5,8 @@
 """
 
 from decimal import Decimal
-from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-
-Scheme = Literal["health", "pension"]
 
 
 class _Record(BaseModel):
@@ -51,18 +48,57 @@ class EmploymentInsuranceRate(YearRecord):
     employer_rate: Decimal = Field(gt=0, description="事業主負担の保険料率（失業等給付分 + 雇用保険二事業分）")
 
 
-class RemunerationGrade(_Record):
-    """標準報酬月額表の 1 等級。
+class RemunerationBoundary(_Record):
+    """標準報酬月額 1 つ分の区切り（`remuneration_grades.csv` の 1 行）。
 
+    報酬月額から標準報酬月額への対応は**健康保険と厚生年金で共通**であり、期間によっても
+    変わらない。変わるのは「どの等級が存在するか」だけなので、区切りは 1 つのマスタで持つ。
+
+    保持するのは上限のみ。下限は表の中で 1 つ前の等級の上限から導く。こうすると
+    88,000 円と 92,000 円のように択一で使われる等級があっても矛盾が起きない
+    （98,000 円の下限は前の等級に応じて 93,000 円にも 95,000 円にもなる）。
+    """
+
+    standard_amount: int = Field(gt=0, description="標準報酬月額")
+    upper_bound: int | None = Field(
+        default=None, description="報酬月額の上限。最高等級としてしか使われない額は空でよい"
+    )
+    only_as_minimum: bool = Field(
+        default=False,
+        description=(
+            "最低等級としてのみ現れる額か。92,000 円は 88,000 円と択一で、"
+            "88,000 円始まりの表には現れないため True にする"
+        ),
+    )
+
+
+class RemunerationTable(_Record):
+    """ある期間に適用される標準報酬月額表の定義（`remuneration_tables_*.csv` の 1 行）。
+
+    等級を並べるのではなく、マスタのどこからどこまでを使うかだけを持つ。
     ある年に適用される表は「`valid_from` が対象年以下で最大のもの」を選ぶ。
     """
 
-    scheme: Scheme = Field(description="health（健康保険）または pension（厚生年金）")
     valid_from: int = Field(description="その年の基準日（4 月 1 日）時点でこの表が適用される最初の年")
+    min_amount: int = Field(gt=0, description="最低等級の標準報酬月額")
+    max_amount: int = Field(gt=0, description="最高等級の標準報酬月額")
+
+    @model_validator(mode="after")
+    def _validate_range(self) -> "RemunerationTable":
+        if self.min_amount >= self.max_amount:
+            raise ValueError(f"{self.valid_from} 年の表の範囲が不正: {self.min_amount} 〜 {self.max_amount}")
+        return self
+
+
+class RemunerationGrade(BaseModel):
+    """マスタと表定義から組み立てた 1 等級。CSV には現れない（計算に渡すための形）。"""
+
+    model_config = ConfigDict(frozen=True)
+
     grade: int = Field(gt=0)
+    standard_amount: int = Field(gt=0)
     lower_bound: int | None = Field(default=None, description="報酬月額の下限（None は下限なし）")
     upper_bound: int | None = Field(default=None, description="報酬月額の上限（None は上限なし）")
-    standard_amount: int = Field(gt=0, description="標準報酬月額")
 
 
 class SalaryDeductionBracket(YearRecord):

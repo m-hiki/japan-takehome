@@ -65,6 +65,29 @@ def to_dataframe(rows: list[BurdenRow]) -> pd.DataFrame:
     return frame.sort_values(["year", "annual_income"], ignore_index=True)
 
 
+def build_remuneration_grades(raw_dir: Path) -> pd.DataFrame:
+    """標準報酬月額表を展開した一覧を作る。
+
+    `data/raw` では区切りマスタと表定義に正規化して持っているため、そのままでは
+    公式の等級表と見比べにくい。展開した形を成果物として出しておく。
+    """
+    system_data = load_system_data(raw_dir)
+    records = [
+        {
+            "scheme": scheme,
+            "valid_from": table.valid_from,
+            "grade": grade.grade,
+            "standard_amount": grade.standard_amount,
+            "lower_bound": grade.lower_bound,
+            "upper_bound": grade.upper_bound,
+        }
+        for scheme, tables in sorted(system_data.remuneration_tables.items())
+        for table in sorted(tables, key=lambda t: t.valid_from)
+        for grade in system_data.expand(table)
+    ]
+    return pd.DataFrame.from_records(records).astype({"lower_bound": "Int64", "upper_bound": "Int64"})
+
+
 def generate(raw_dir: Path, output_dir: Path) -> pd.DataFrame:
     """データセットを生成し CSV と parquet を書き出す。"""
     frame = to_dataframe(build_rows(raw_dir))
@@ -75,6 +98,11 @@ def generate(raw_dir: Path, output_dir: Path) -> pd.DataFrame:
     frame.to_csv(csv_path, index=False, lineterminator="\n")
     frame.to_parquet(parquet_path, index=False)
 
+    grades = build_remuneration_grades(raw_dir)
+    grades_path = output_dir / "remuneration_grades_expanded.csv"
+    grades.to_csv(grades_path, index=False, lineterminator="\n")
+
     logger.info("生成: %s（%d 行）", csv_path, len(frame))
     logger.info("生成: %s", parquet_path)
+    logger.info("生成: %s（%d 行）", grades_path, len(grades))
     return frame
