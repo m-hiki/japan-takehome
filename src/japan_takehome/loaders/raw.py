@@ -44,15 +44,31 @@ SPECIAL_INCOME_TAX_FILE = "special_income_tax.csv"
 TAX_REDUCTION_FILE = "tax_reduction.csv"
 
 
+_EXTRA_KEY = "__extra__"
+
+
 def _read_rows(path: Path) -> Iterator[dict[str, Any]]:
-    """CSV を 1 行ずつ読む。空文字は `None`（値なし）として扱う。"""
+    """CSV を 1 行ずつ読む。空文字は `None`（値なし）として扱う。
+
+    列数がヘッダーと合わない行はエラーにする。`source` に桁区切りのカンマを含めたまま
+    引用符で囲み忘れると出典が途中で切れるが、pydantic は余った列を無視するため
+    静かに壊れる。列数の検査で気付けるようにしておく。
+    """
     if not path.is_file():
         raise FileNotFoundError(f"制度データが見つからない: {path}")
     with path.open(encoding="utf-8", newline="") as handle:
-        for line_no, row in enumerate(csv.DictReader(handle), start=2):
-            yield {key: (value if value not in ("", None) else None) for key, value in row.items()} | {
-                "__line__": line_no
-            }
+        reader = csv.DictReader(handle, restkey=_EXTRA_KEY)
+        for line_no, row in enumerate(reader, start=2):
+            if _EXTRA_KEY in row:
+                raise ValueError(
+                    f"{path.name}:{line_no} の列数がヘッダーより多い（余り: {row[_EXTRA_KEY]}）。"
+                    "カンマを含む値は二重引用符で囲む必要がある"
+                )
+            # 列が足りない行では DictReader が値に None を入れる（空セルは "" になる）。
+            short = [key for key, value in row.items() if value is None]
+            if short:
+                raise ValueError(f"{path.name}:{line_no} の列が不足している（{', '.join(short)}）")
+            yield {key: (value if value != "" else None) for key, value in row.items()} | {"__line__": line_no}
 
 
 def _load[ModelT: BaseModel](path: Path, model: type[ModelT]) -> list[ModelT]:

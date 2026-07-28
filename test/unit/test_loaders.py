@@ -58,6 +58,27 @@ class TestLoadSystemData:
         assert records
         assert all(record.source.strip() for record in records)
 
+    def test_出典が途中で切れていない(self, system_data: SystemData) -> None:
+        # source に桁区切りのカンマを入れて引用符で囲み忘れると、CSV の列が溢れて
+        # 出典が途中で切れる。閉じ括弧で終わっていることを目印に検出する。
+        sources = [
+            *(t.source for tables in system_data.remuneration_tables.values() for t in tables),
+            *(r.source for r in system_data.health_insurance.values()),
+            *(r.source for r in system_data.pension.values()),
+            *(r.source for r in system_data.employment_insurance.values()),
+        ]
+        for source in sources:
+            assert source.rstrip().endswith(("）", ")")), f"出典が途中で切れている可能性: …{source[-40:]}"
+
+    def test_列数がヘッダーと合わない生データはエラーになる(self, tmp_path: Path) -> None:
+        # カンマを含む値を引用符で囲み忘れた状態を再現する。
+        (tmp_path / "health_insurance_rate.csv").write_text(
+            "year,total_rate,employee_share,source\n2025,0.0991,0.5,下限は 92,000 円\n", encoding="utf-8"
+        )
+
+        with pytest.raises(ValueError, match="列数がヘッダーより多い"):
+            load_system_data(tmp_path)
+
     def test_ファイルがなければエラーになる(self, tmp_path: Path) -> None:
         with pytest.raises(FileNotFoundError, match="制度データが見つからない"):
             load_system_data(tmp_path)
