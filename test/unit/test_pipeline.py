@@ -84,8 +84,8 @@ class TestRemunerationGradesExpanded:
 
         for (scheme, valid_from), group in frame.groupby(["scheme", "valid_from"]):
             rows = group.sort_values("grade")
-            assert rows.iloc[0]["lower_bound"] is pd.NA
-            assert rows.iloc[-1]["upper_bound"] is pd.NA
+            assert pd.isna(rows.iloc[0]["lower_bound"])
+            assert pd.isna(rows.iloc[-1]["upper_bound"])
             uppers = rows["upper_bound"].tolist()[:-1]
             lowers = rows["lower_bound"].tolist()[1:]
             assert uppers == lowers, f"{scheme} {valid_from} の区間が連続していない"
