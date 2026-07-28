@@ -53,7 +53,8 @@
 | `basic_deduction.csv` | 国税庁（所得税）／総務省・東京都主税局（住民税） |
 | `income_tax_brackets.csv` | 国税庁 |
 | `resident_tax_brackets.csv` | 総務省 |
-| `resident_tax_params.csv` | 東京都主税局、総務省 |
+| `resident_tax_per_capita.csv` | 東京都主税局、総務省 |
+| `resident_tax_adjustment.csv` | 総務省、横浜市（令和 7 年度改正後も差が不変であること） |
 | `special_income_tax.csv` | 国税庁 |
 | `tax_reduction.csv` | 国税庁、総務省（現時点で該当年なし・空ファイル） |
 

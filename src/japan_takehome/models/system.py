@@ -137,14 +137,28 @@ class ResidentTaxBracket(YearRecord):
     deduction: int = Field(ge=0, description="速算表の控除額")
 
 
-class ResidentTaxParams(YearRecord):
-    """住民税のうち速算表以外のパラメータ（東京都特別区）。"""
+class ResidentTaxPerCapita(YearRecord):
+    """住民税の均等割（東京都特別区）。"""
 
     per_capita: int = Field(ge=0, description="均等割の年額（森林環境税・復興財源の上乗せを含む）")
-    has_adjustment_deduction: bool = Field(description="調整控除の適用有無（2007 年の税源移譲以後は True）")
-    adjustment_deduction_basis: int = Field(
-        default=0, ge=0, description="調整控除の基礎となる人的控除額の差（本条件では基礎控除の差のみ）"
-    )
+
+
+class ResidentTaxAdjustment(YearRecord):
+    """調整控除の基礎となる人的控除 1 つ分の差額（所得税の控除額 − 住民税の控除額）。
+
+    調整控除は人的控除の差の**合計**を基礎に計算する。控除の種類ごとに差額が法令で定められて
+    おり（基礎控除 5 万円、一般の扶養控除 5 万円、特定扶養控除 18 万円 など）、合計は納税者の
+    条件によって変わる。そのため合計値ではなく種類ごとの行として持ち、計算側で合計する。
+
+    現在は固定条件（扶養なし・配偶者なし）のため、誰にでも適用される基礎控除の行だけがある。
+    扶養・配偶者を扱えるようにする際は、種類を足すのと同時に `Conditions` に応じて
+    行を選ぶロジックが必要になる。
+
+    ある年に行が 1 つもなければ調整控除は適用されない（2007 年の税源移譲より前）。
+    """
+
+    deduction_type: str = Field(min_length=1, description="人的控除の種類（`basic` は基礎控除）")
+    difference: int = Field(gt=0, description="所得税の控除額と住民税の控除額の差")
 
 
 class SpecialIncomeTaxRate(YearRecord):
@@ -181,7 +195,8 @@ class YearSystem(BaseModel):
     basic_deduction: tuple[BasicDeductionBracket, ...]
     income_tax_brackets: tuple[IncomeTaxBracket, ...]
     resident_tax_brackets: tuple[ResidentTaxBracket, ...]
-    resident_tax: ResidentTaxParams
+    resident_tax_per_capita: ResidentTaxPerCapita
+    resident_tax_adjustments: tuple[ResidentTaxAdjustment, ...] = ()
     special_income_tax: SpecialIncomeTaxRate | None = None
     tax_reduction: TaxReduction | None = None
 
