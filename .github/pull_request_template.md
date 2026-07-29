@@ -11,7 +11,8 @@
 <!-- 実行した検証コマンドと結果を貼る。 -->
 
 ```
-make pipeline
+make ci
+make plot   # グラフに影響する変更のみ
 ```
 
 ## UI 変更

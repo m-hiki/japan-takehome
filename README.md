@@ -52,7 +52,7 @@ make plot       # data/generated → graphs を再生成
 make check      # ruff（lint / format）+ mypy
 make fix        # 自動修正
 make test       # pytest
-make pipeline   # check + test（CI と同じ）
+make ci         # check + test + data/generated の再現性（CI が fail 条件として見る範囲）
 ```
 
 ## ディレクトリ構成
