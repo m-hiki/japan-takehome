@@ -107,10 +107,16 @@ class TestReductionEffect:
         assert resident_1996 - resident_1997 == 19_100  # 17,000 円 + 社会保険料控除の増分
 
     def test_2024年の定額減税は復興特別所得税にも波及する(self, system_data: SystemData) -> None:
-        # 3 万円を算出税額から引くため、その 2.1% ぶん（630 円）も一緒に減る。
+        # 3 万円を算出税額から引くため、復興特別所得税もその 2.1% ぶん減る。
+        #   減税なし: 137,900 + 2,895 = 140,795 → 140,700（100 円未満切捨て）
+        #   減税あり: 107,900 + 2,265 = 110,165 → 110,100
+        # 復興特別所得税の減少は 630 円だが、切捨てで端数（95 円と 65 円）の差 30 円が吸われるため
+        # 年税額の差は 30,000 + 630 - 30 = 30,600 円になる。
         row = calculate_burden(system_data.for_year(2024), self.INCOME)
         no_reduction = system_data.for_year(2024).model_copy(update={"income_tax_reduction": None})
 
+        assert calculate_burden(no_reduction, self.INCOME).income_tax == 140_700
+        assert row.income_tax == 110_100
         assert calculate_burden(no_reduction, self.INCOME).income_tax - row.income_tax == 30_600
 
     def test_2023年は住民税だけ定額減税が効く(self, system_data: SystemData) -> None:
