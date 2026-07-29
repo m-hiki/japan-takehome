@@ -6,6 +6,7 @@ ordinal ランプ、内訳グラフの費目は「識別」なので categorical
 `docs/dataset-columns.md` を参照）。
 """
 
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Literal
 
@@ -89,6 +90,25 @@ def _title(ax: Axes, title: str, subtitle: str) -> None:
     )
 
 
+YEAR_TICK_STEP = 5
+"""X 軸に年のラベルを打つ間隔。収録 31 年すべてに打つとラベルが重なって読めない。"""
+
+
+def _year_ticks(years: Sequence[int]) -> list[int]:
+    """ラベルを打つ年。先頭から `YEAR_TICK_STEP` 年刻みで、最終年は必ず含める。
+
+    最終年が直前の刻みと近すぎるとラベルが重なるため、間隔が 2 年未満ならその刻みを落とす。
+    ただし先頭年は落とさない（収録が 2 年しかない場合、軸が広いので重ならない）。
+    """
+    first, last = min(years), max(years)
+    ticks = list(range(first, last + 1, YEAR_TICK_STEP))
+    if ticks[-1] != last:
+        if last - ticks[-1] < 2 and len(ticks) > 1:
+            ticks.pop()
+        ticks.append(last)
+    return ticks
+
+
 def _income_label(income: int) -> str:
     """年収を「¥3M」形式で表す。"""
     return f"¥{income // 1_000_000}M"
@@ -120,11 +140,15 @@ def _plot_rate_trend(frame: pd.DataFrame, column: str, title: str, subtitle: str
 
     _title(ax, title, subtitle)
     # 収録年だけを目盛りにする（既定のままだと 2007.5 のような存在しない年が出る）。
-    ax.set_xticks(sorted(frame["year"].unique().tolist()))
+    # ラベルは 5 年おきに打ち、年ごとの区切りは補助目盛りで示す。
+    years = sorted(frame["year"].unique().tolist())
+    ax.set_xticks(_year_ticks(years))
+    ax.set_xticks(years, minor=True)
     ax.set_xlabel("Year", color=INK_MUTED, fontsize=9)
     ax.set_ylabel("%", color=INK_MUTED, fontsize=9)
     ax.yaxis.set_major_formatter(lambda value, _: f"{value:.0f}%")
     _style_axes(ax)
+    ax.tick_params(axis="x", which="minor", length=3, color=BASELINE)
 
     legend = ax.legend(title="Annual income", frameon=False, loc="center left", bbox_to_anchor=(1.02, 0.5), fontsize=9)
     legend.get_title().set_color(INK_SECONDARY)

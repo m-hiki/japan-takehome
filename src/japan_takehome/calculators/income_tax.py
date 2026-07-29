@@ -8,6 +8,7 @@
 from collections.abc import Sequence
 from decimal import Decimal
 
+from japan_takehome.calculators import reduction as reduction_module
 from japan_takehome.calculators.rounding import floor_to, yen_floor
 from japan_takehome.models.system import (
     BasicDeductionBracket,
@@ -71,21 +72,17 @@ def apply_brackets(brackets: Sequence[IncomeTaxBracket], taxable_income: int) ->
     raise ValueError(f"課税所得 {taxable_income:,} 円に対応する区分が見つからない")
 
 
-def apply_tax_reduction(tax: int, reduction: TaxReduction | None) -> int:
-    """定率減税・特別減税を所得税額から差し引く。"""
-    if reduction is None or tax <= 0:
-        return tax
-    credit = min(yen_floor(Decimal(tax) * reduction.income_tax_rate), reduction.income_tax_cap)
-    return max(tax - credit, 0)
-
-
 def calculate_income_tax(
     brackets: Sequence[IncomeTaxBracket],
     taxable_income: int,
     special_tax: SpecialIncomeTaxRate | None = None,
     reduction: TaxReduction | None = None,
 ) -> int:
-    """所得税の年税額（復興特別所得税を含む・100 円未満切捨て）。"""
-    base_tax = apply_tax_reduction(apply_brackets(brackets, taxable_income), reduction)
+    """所得税の年税額（復興特別所得税を含む・100 円未満切捨て）。
+
+    減税措置は算出税額から差し引き、その結果が基準所得税額になる。復興特別所得税は
+    基準所得税額に課されるため、減税は復興特別所得税にも波及する。
+    """
+    base_tax = reduction_module.apply(apply_brackets(brackets, taxable_income), reduction)
     surtax = yen_floor(Decimal(base_tax) * special_tax.rate) if special_tax is not None else 0
     return floor_to(base_tax + surtax, INCOME_TAX_UNIT)

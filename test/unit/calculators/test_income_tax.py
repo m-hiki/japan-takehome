@@ -6,7 +6,6 @@ import pytest
 
 from japan_takehome.calculators.income_tax import (
     apply_brackets,
-    apply_tax_reduction,
     calculate_income_tax,
     calculate_salary_income_deduction,
     calculate_taxable_income,
@@ -114,19 +113,22 @@ class TestIncomeTax:
         assert calculate_income_tax(_brackets_2025(), 2_158_000) == 118_300
 
 
-class TestTaxReductionApplication:
-    def test_定率減税は上限で頭打ちになる(self) -> None:
-        reduction = TaxReduction(
-            year=2000,
-            name="定率減税",
-            income_tax_rate=Decimal("0.2"),
-            income_tax_cap=250_000,
-            resident_tax_rate=Decimal("0.15"),
-            resident_tax_cap=40_000,
-            source=SOURCE,
-        )
-        assert apply_tax_reduction(1_000_000, reduction) == 800_000  # 20% = 20 万円（上限内）
-        assert apply_tax_reduction(2_000_000, reduction) == 1_750_000  # 20% = 40 万円 → 上限 25 万円
+class TestIncomeTaxWithReduction:
+    """減税措置は算出税額から差し引き、その後の基準所得税額に復興特別所得税が課される。"""
+
+    def test_定率減税は復興特別所得税にも波及する(self) -> None:
+        # 速算表 118,371 円 →（減税なし）118,300 円。20% 減税で 94,697 円 → 復興 1,988 円 → 96,600 円。
+        reduction = TaxReduction(year=2000, name="定率減税", rate=Decimal("0.2"), cap=250_000, fixed=0, source=SOURCE)
+        special = SpecialIncomeTaxRate(year=2000, rate=Decimal("0.021"), source=SOURCE)
+
+        assert calculate_income_tax(_brackets_2025(), 2_158_000, special_tax=special, reduction=reduction) == 96_600
+
+    def test_定額減税は税額を超えて控除しない(self) -> None:
+        # 平成10年分の特別減税は本人 38,000 円だが、税額がそれ未満なら 0 円まで。
+        reduction = TaxReduction(year=1998, name="特別減税", rate=Decimal("0"), cap=0, fixed=38_000, source=SOURCE)
+
+        assert calculate_income_tax(_brackets_2025(), 2_158_000, reduction=reduction) == 80_300  # 118,371 - 38,000
+        assert calculate_income_tax(_brackets_2025(), 200_000, reduction=reduction) == 0  # 税額 10,000 円 < 38,000 円
 
     def test_減税がなければ税額はそのまま(self) -> None:
-        assert apply_tax_reduction(118_300, None) == 118_300
+        assert calculate_income_tax(_brackets_2025(), 2_158_000) == 118_300

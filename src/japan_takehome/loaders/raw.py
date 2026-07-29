@@ -43,7 +43,8 @@ RESIDENT_TAX_BRACKET_FILE = "resident_tax_brackets.csv"
 RESIDENT_TAX_PER_CAPITA_FILE = "resident_tax_per_capita.csv"
 RESIDENT_TAX_ADJUSTMENT_FILE = "resident_tax_adjustment.csv"
 SPECIAL_INCOME_TAX_FILE = "special_income_tax.csv"
-TAX_REDUCTION_FILE = "tax_reduction.csv"
+INCOME_TAX_REDUCTION_FILE = "income_tax_reduction.csv"
+RESIDENT_TAX_REDUCTION_FILE = "resident_tax_reduction.csv"
 
 
 _EXTRA_KEY = "__extra__"
@@ -118,7 +119,8 @@ class SystemData(BaseModel):
     resident_tax_per_capita: dict[int, ResidentTaxPerCapita]
     resident_tax_adjustments: dict[int, list[ResidentTaxAdjustment]]
     special_income_tax: dict[int, SpecialIncomeTaxRate]
-    tax_reduction: dict[int, TaxReduction]
+    income_tax_reduction: dict[int, TaxReduction]
+    resident_tax_reduction: dict[int, TaxReduction]
 
     @property
     def available_years(self) -> list[int]:
@@ -226,7 +228,8 @@ class SystemData(BaseModel):
             resident_tax_per_capita=self.resident_tax_per_capita[year],
             resident_tax_adjustments=tuple(self.resident_tax_adjustments.get(year, ())),
             special_income_tax=self.special_income_tax.get(year),
-            tax_reduction=self.tax_reduction.get(year),
+            income_tax_reduction=self.income_tax_reduction.get(year),
+            resident_tax_reduction=self.resident_tax_reduction.get(year),
         )
 
 
@@ -248,5 +251,6 @@ def load_system_data(raw_dir: Path) -> SystemData:
         resident_tax_per_capita=_by_year(_load(raw_dir / RESIDENT_TAX_PER_CAPITA_FILE, ResidentTaxPerCapita)),
         resident_tax_adjustments=_grouped_by_year(_load(raw_dir / RESIDENT_TAX_ADJUSTMENT_FILE, ResidentTaxAdjustment)),
         special_income_tax=_by_year(_load(raw_dir / SPECIAL_INCOME_TAX_FILE, SpecialIncomeTaxRate)),
-        tax_reduction=_by_year(_load(raw_dir / TAX_REDUCTION_FILE, TaxReduction)),
+        income_tax_reduction=_by_year(_load(raw_dir / INCOME_TAX_REDUCTION_FILE, TaxReduction)),
+        resident_tax_reduction=_by_year(_load(raw_dir / RESIDENT_TAX_REDUCTION_FILE, TaxReduction)),
     )
