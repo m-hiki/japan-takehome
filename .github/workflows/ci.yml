@@ -1,4 +1,4 @@
-# CI: すべてのチェックは Makefile 経由で起動する（`make pipeline`）。
+# CI: すべてのチェックは Makefile 経由で起動する（`make ci`）。
 name: ci
 
 on:
@@ -27,18 +27,13 @@ jobs:
       - name: Sync dependencies
         run: make sync
 
-      - name: Run CI pipeline (lint / format / type-check / test)
-        run: make pipeline
-
-      # 「計算結果はすべて自動生成する」を守るため、生データから再生成して
-      # コミット済みの成果物と一致することを検証する。
-      - name: Verify generated dataset is reproducible
-        run: |
-          make generate
-          git diff --exit-code -- data/generated
+      # lint / format / type-check / test に加えて data/generated の再現性まで検証する
+      # （中身は Makefile 側にあり、手元で `make ci` を叩けば同じ範囲が走る）。
+      - name: Run CI checks
+        run: make ci
 
       # グラフの PNG は matplotlib / freetype のビルド差で 1 バイト単位の差が出うるため、
-      # 差分が出ても fail させず警告として残す（データセット側は上のステップで厳密に検証済み）。
+      # 差分が出ても fail させず警告として残す（データセット側は make ci で厳密に検証済み）。
       - name: Verify graphs are reproducible
         continue-on-error: true
         run: |

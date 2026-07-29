@@ -150,12 +150,15 @@ def test_平成19年_年収500万円(self, system_data: SystemData) -> None:
 ### 6. 検証して成果物を再生成する
 
 ```bash
-make pipeline    # lint / format / type-check / test
-make generate    # data/generated を再生成
+make generate    # data/generated を再生成（先に走らせる）
 make plot        # graphs を再生成
+make ci          # lint / format / type-check / test + data/generated の再現性
 ```
 
 `make generate` の警告に、追加した年が残っていないことを確認する。
+
+`make ci` は `data/generated` がコミット済みの内容と一致するかまで見るので、
+`make generate` を忘れたまま `make ci` を通すことはできない。順序を逆にすると失敗する。
 
 ### 7. 差分を確認する
 

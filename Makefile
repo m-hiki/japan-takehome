@@ -1,6 +1,6 @@
 # =============================================================================
 # japan-takehome Makefile
-#   - 開発コマンドは全て make 経由で実行する（CI も `make pipeline` を呼ぶ）。
+#   - 開発コマンドは全て make 経由で実行する（CI も `make ci` を呼ぶ）。
 #   - シングルコンポーネント構成（ルート直下の Python プロジェクト 1 つ）。
 #   - デプロイ対象を持たないデータパイプラインのため Docker / ECR 関連は持たない。
 # =============================================================================
@@ -53,7 +53,7 @@ test:
 # =============================================================================
 # データセット生成
 #   - data/raw（人が編集する唯一の場所）→ data/generated → graphs の一方向。
-#   - 成果物は再生成可能であることを CI で検証する（.github/workflows/ci.yml）。
+#   - 成果物は再生成可能であることを検証する（`make verify-generated`）。
 # =============================================================================
 
 .PHONY: generate
@@ -70,6 +70,16 @@ plot:  ## data/generated から graphs を再生成
 build-all: generate plot  ## データセットとグラフをまとめて再生成
 	@echo "✅ dataset and graphs regenerated"
 
+# 「計算結果はすべて自動生成する」を守るため、生データから作り直してコミット済みの
+# 成果物と一致することを確かめる。data/raw を触って make generate を忘れた状態を弾く。
+# グラフの PNG は matplotlib / freetype のビルド差で 1 バイト単位の差が出うるため対象外
+# （CI では警告として別ステップで見ている）。
+.PHONY: verify-generated
+verify-generated: generate  ## data/generated がコミット済みの内容と一致することを検証
+	@git diff --exit-code -- data/generated \
+		|| { echo "❌ data/generated が古い。make generate の結果をコミットする"; exit 1; }
+	@echo "✅ data/generated is reproducible"
+
 # =============================================================================
 # 集約ターゲット
 # =============================================================================
@@ -82,6 +92,7 @@ check: lint format-check type-check
 fix: lint-fix format
 	@echo "✅ All auto-fixes applied"
 
-.PHONY: pipeline
-pipeline: check test
-	@echo "🏗️  CI pipeline completed successfully"
+# CI が fail 条件として見るものと同じ範囲。手元で `make ci` が通れば CI も通る。
+.PHONY: ci
+ci: check test verify-generated  ## CI と同じ検証を手元で実行
+	@echo "🏗️  CI checks completed successfully"
