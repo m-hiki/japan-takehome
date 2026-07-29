@@ -70,14 +70,25 @@ plot:  ## data/generated から graphs を再生成
 build-all: generate plot  ## データセットとグラフをまとめて再生成
 	@echo "✅ dataset and graphs regenerated"
 
-# 「計算結果はすべて自動生成する」を守るため、生データから作り直してコミット済みの
-# 成果物と一致することを確かめる。data/raw を触って make generate を忘れた状態を弾く。
+# 「計算結果はすべて自動生成する」を守るため、生データから作り直して**リポジトリに記録済みの
+# 成果物**と一致することを確かめる。data/raw を触って make generate を忘れた状態を弾く。
+#
+# 比較対象は index（作業ツリー vs index）。HEAD と比べると「編集 → generate → ci → commit」の
+# 順で作業したときにコミットするまで必ず fail するため、手元で使えなくなる。CI では
+# index == HEAD == 作業ツリーなので違いは出ない。
+#
+# 差分の検出だけでは、パイプラインが新しいファイルを吐き始めたときに取りこぼす（未追跡ファイルは
+# git diff に出ない）。そのため未追跡ファイルも別に見る。
+#
 # グラフの PNG は matplotlib / freetype のビルド差で 1 バイト単位の差が出うるため対象外
 # （CI では警告として別ステップで見ている）。
 .PHONY: verify-generated
-verify-generated: generate  ## data/generated がコミット済みの内容と一致することを検証
+verify-generated: generate  ## data/generated が data/raw から再現できることを検証
 	@git diff --exit-code -- data/generated \
 		|| { echo "❌ data/generated が古い。make generate の結果をコミットする"; exit 1; }
+	@untracked=$$(git ls-files --others --exclude-standard -- data/generated); \
+		[ -z "$$untracked" ] \
+		|| { echo "❌ data/generated に未追跡の成果物がある:"; echo "$$untracked" | sed 's/^/   /'; exit 1; }
 	@echo "✅ data/generated is reproducible"
 
 # =============================================================================
