@@ -19,13 +19,21 @@ class Conditions(BaseModel):
     health_insurance_provider: str = Field(default="協会けんぽ", description="健康保険の保険者")
     has_long_term_care_insurance: bool = Field(default=False, description="介護保険第 2 号被保険者か（40 歳以上）")
     employment_type: str = Field(default="正社員", description="雇用形態")
+    business_type: str = Field(
+        default="その他の各種事業",
+        description="労災保険料率の決定に使う事業の種類（労災保険率表の区分名）",
+    )
     dependents: int = Field(default=0, ge=0, description="扶養親族の数")
     has_spouse: bool = Field(default=False, description="控除対象配偶者の有無")
     has_bonus: bool = Field(default=False, description="賞与の有無")
 
 
 DEFAULT_CONDITIONS: Final = Conditions()
-"""Issue #1 で固定された比較条件（東京都・協会けんぽ・40 歳未満・正社員・扶養なし・配偶者なし・賞与なし）。"""
+"""Issue #1 で固定された比較条件（東京都・協会けんぽ・40 歳未満・正社員・扶養なし・配偶者なし・賞与なし）。
+
+`business_type` は Issue #1 の条件表にはないが、労災保険料率が業種別のため事業主負担の計算に必要
+（Issue #12）。事務職を含む「その他の各種事業」を採る理由は `docs/assumptions.md` に記す。
+"""
 
 TARGET_YEARS: Final[tuple[int, ...]] = tuple(range(1995, 2026))
 """対象期間（1995〜2025 年）。制度データが未収録の年は生成時にスキップされる。"""
