@@ -218,7 +218,9 @@ class TestIncomeTax:
                 continue
             before = apply_brackets(brackets, bracket.upper_bound)
             after = apply_brackets(brackets, bracket.upper_bound + 1)
-            assert 0 <= after - before < 100, f"{year} 年の {bracket.upper_bound:,} 円で不連続"
+            # 1 円増えても税額は変わらない（増分は最大でも 1 × 45% で、円未満切捨てにより 0）。
+            # 控除額の転記を 1 円でも誤れば差が出るので、厳密な等号で固定する。
+            assert after == before, f"{year} 年の {bracket.upper_bound:,} 円で不連続（{before:,} → {after:,}）"
 
     def test_復興特別所得税は2013年から2025年まで税率2_1パーセント(self, system_data: SystemData) -> None:
         assert sorted(system_data.special_income_tax) == list(range(2013, 2026))
@@ -264,7 +266,7 @@ class TestResidentTax:
         for edge in (2_000_000, 7_000_000):
             before = calculate_income_levy(brackets, edge)
             after = calculate_income_levy(brackets, edge + 1)
-            assert 0 <= after - before < 100, f"{year} 年の {edge:,} 円で不連続"
+            assert after == before, f"{year} 年の {edge:,} 円で不連続（{before:,} → {after:,}）"
 
     def test_調整控除は税源移譲と同時に始まる(self, system_data: SystemData) -> None:
         # 調整控除は平成19年度分から＝2006 年の所得から。
