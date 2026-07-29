@@ -168,13 +168,29 @@ class SpecialIncomeTaxRate(YearRecord):
 
 
 class TaxReduction(YearRecord):
-    """定率減税・特別減税。税額 × `rate`（上限 `cap`）を税額から差し引く。"""
+    """一時的な減税措置（`income_tax_reduction.csv` / `resident_tax_reduction.csv` の 1 行）。
 
-    name: str = Field(min_length=1)
-    income_tax_rate: Decimal = Field(ge=0)
-    income_tax_cap: int = Field(ge=0)
-    resident_tax_rate: Decimal = Field(ge=0)
-    resident_tax_cap: int = Field(ge=0)
+    定率と定額の 2 方式がある。定率は税額 × `rate`（上限 `cap`）、定額は `fixed` を税額から差し引く。
+    どちらの方式も税額が控除額に足りなければ税額が限度で、翌年に繰り越さない。
+
+    **所得税と住民税でファイルを分ける。**所得税は「平成 N 年**分**」、住民税は
+    「平成 N 年**度**分」で指定されるため、同じ措置でも対象となる所得の年が 1 年ずれる。
+    たとえば平成 10 年の特別減税は所得税が 1998 年の所得、住民税が 1997 年の所得にかかる。
+    1 行に両方を持つと、片方だけが該当する年に空欄の並ぶ行ができてしまう。
+    """
+
+    name: str = Field(min_length=1, description="措置の名称（特別減税・定率減税・定額減税）")
+    rate: Decimal = Field(ge=0, description="定率方式の率。定額方式なら 0")
+    cap: int = Field(ge=0, description="定率方式の控除額の上限。定額方式なら 0")
+    fixed: int = Field(ge=0, description="定額方式の控除額。定率方式なら 0")
+
+    @model_validator(mode="after")
+    def _validate_single_method(self) -> "TaxReduction":
+        if self.fixed and (self.rate or self.cap):
+            raise ValueError(f"{self.year} 年の {self.name} が定率と定額の両方を指定している")
+        if not self.fixed and not (self.rate and self.cap):
+            raise ValueError(f"{self.year} 年の {self.name} は定率なら率と上限の両方が必要（定額なら fixed）")
+        return self
 
 
 class YearSystem(BaseModel):
@@ -198,7 +214,8 @@ class YearSystem(BaseModel):
     resident_tax_per_capita: ResidentTaxPerCapita
     resident_tax_adjustments: tuple[ResidentTaxAdjustment, ...] = ()
     special_income_tax: SpecialIncomeTaxRate | None = None
-    tax_reduction: TaxReduction | None = None
+    income_tax_reduction: TaxReduction | None = None
+    resident_tax_reduction: TaxReduction | None = None
 
     @model_validator(mode="after")
     def _validate_tables_present(self) -> "YearSystem":

@@ -14,6 +14,7 @@
 from collections.abc import Sequence
 from decimal import Decimal
 
+from japan_takehome.calculators import reduction as reduction_module
 from japan_takehome.calculators.rounding import floor_to, yen_floor
 from japan_takehome.models.system import (
     ResidentTaxAdjustment,
@@ -62,14 +63,6 @@ def calculate_adjustment_deduction(adjustments: Sequence[ResidentTaxAdjustment],
     return max(yen_floor(Decimal(remainder) * ADJUSTMENT_RATE), ADJUSTMENT_MINIMUM)
 
 
-def apply_tax_reduction(levy: int, reduction: TaxReduction | None) -> int:
-    """定率減税・特別減税を所得割額から差し引く（均等割には適用しない）。"""
-    if reduction is None or levy <= 0:
-        return levy
-    credit = min(yen_floor(Decimal(levy) * reduction.resident_tax_rate), reduction.resident_tax_cap)
-    return max(levy - credit, 0)
-
-
 def calculate_resident_tax(
     brackets: Sequence[ResidentTaxBracket],
     per_capita: ResidentTaxPerCapita,
@@ -86,7 +79,8 @@ def calculate_resident_tax(
     """
     levy = calculate_income_levy(brackets, taxable_income)
     levy = max(levy - calculate_adjustment_deduction(adjustments, taxable_income), 0)
-    levy = apply_tax_reduction(levy, reduction)
+    # 減税措置は所得割からのみ控除する（均等割は対象外）。
+    levy = reduction_module.apply(levy, reduction)
     if levy <= 0:
         return 0
     return floor_to(levy, RESIDENT_TAX_UNIT) + per_capita.per_capita

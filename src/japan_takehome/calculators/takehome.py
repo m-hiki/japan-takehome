@@ -53,7 +53,7 @@ def calculate_burden(system: YearSystem, annual_income: int) -> BurdenRow:
         system.income_tax_brackets,
         taxable_for_income_tax,
         special_tax=system.special_income_tax,
-        reduction=system.tax_reduction,
+        reduction=system.income_tax_reduction,
     )
 
     taxable_for_resident_tax = calculate_taxable_income(
@@ -64,7 +64,7 @@ def calculate_burden(system: YearSystem, annual_income: int) -> BurdenRow:
         system.resident_tax_per_capita,
         system.resident_tax_adjustments,
         taxable_for_resident_tax,
-        reduction=system.tax_reduction,
+        reduction=system.resident_tax_reduction,
     )
 
     tax_total = income_tax + resident_tax

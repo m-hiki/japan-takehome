@@ -5,12 +5,17 @@ from pathlib import Path
 
 import pytest
 
-from japan_takehome.calculators.income_tax import apply_brackets
+from japan_takehome.calculators.income_tax import (
+    apply_brackets,
+    calculate_salary_income_deduction,
+    find_basic_deduction,
+)
 from japan_takehome.calculators.resident_tax import calculate_income_levy
 from japan_takehome.loaders.raw import SystemData, load_system_data
+from japan_takehome.models.system import TaxReduction
 
-EXPECTED_YEARS = [2007, 2013, 2020, 2025]
-"""現在 `data/raw` に収録済みの年。年を足したらここも更新する。"""
+EXPECTED_YEARS = list(range(1995, 2026))
+"""現在 `data/raw` に収録済みの年。#4〜#9 の投入で対象期間の全年が揃った。"""
 
 
 class TestLoadSystemData:
@@ -37,11 +42,11 @@ class TestLoadSystemData:
         assert all(year >= earliest for year in system_data.available_years)
 
     def test_未収録の年はエラーになる(self, system_data: SystemData) -> None:
-        with pytest.raises(ValueError, match="1995 年の制度データが未収録"):
-            system_data.for_year(1995)
+        with pytest.raises(ValueError, match="1994 年の制度データが未収録"):
+            system_data.for_year(1994)
 
     def test_すべての制度データに出典がある(self, system_data: SystemData) -> None:
-        # 任意テーブル（special_income_tax / tax_reduction）も対象に含める。
+        # 任意テーブル（special_income_tax / *_tax_reduction）も対象に含める。
         # 行があるなら出典は必須で、「任意」なのは行の有無だけ。
         records = [
             *system_data.health_insurance.values(),
@@ -56,7 +61,8 @@ class TestLoadSystemData:
             *system_data.resident_tax_per_capita.values(),
             *(r for rows in system_data.resident_tax_adjustments.values() for r in rows),
             *system_data.special_income_tax.values(),
-            *system_data.tax_reduction.values(),
+            *system_data.income_tax_reduction.values(),
+            *system_data.resident_tax_reduction.values(),
         ]
         assert records
         assert all(record.source.strip() for record in records)
@@ -347,3 +353,129 @@ class TestRemunerationGrades:
             for grades in (system.health_grades, system.pension_grades):
                 assert grades[0].lower_bound is None
                 assert grades[-1].upper_bound is None
+
+
+class TestSalaryDeduction:
+    """給与所得控除は対象期間の全年を収録済み（#8）。"""
+
+    def test_1995年から2025年まで欠けなく収録されている(self, system_data: SystemData) -> None:
+        assert sorted(system_data.salary_deduction) == list(range(1995, 2026))
+
+    def test_速算表は区分の境目で連続する(self, system_data: SystemData) -> None:
+        # 速算表の加算額は境目で控除額が連続することから導いた値なので、ここが妥当性の担保になる。
+        for year, brackets in sorted(system_data.salary_deduction.items()):
+            for bracket in brackets:
+                if bracket.upper_bound is None:
+                    continue
+                before = calculate_salary_income_deduction(brackets, bracket.upper_bound)
+                after = calculate_salary_income_deduction(brackets, bracket.upper_bound + 1)
+                assert after == before, f"{year} 年の {bracket.upper_bound:,} 円で不連続"
+
+    def test_1995年から2012年までは同じ速算表(self, system_data: SystemData) -> None:
+        # 平成7年度改正から平成24年分まで改正がない。18 年分を同じ表で埋めている。
+        shapes = {
+            tuple((b.upper_bound, b.rate, b.addition) for b in sorted(rows, key=lambda b: b.upper_bound or 10**9))
+            for year, rows in system_data.salary_deduction.items()
+            if year <= 2012
+        }
+
+        assert len(shapes) == 1
+
+    def test_控除の上限は段階的に引き下げられる(self, system_data: SystemData) -> None:
+        # 上限は給与収入が十分高いところで頭打ちになる額として現れる。
+        caps = {
+            y: calculate_salary_income_deduction(system_data.salary_deduction[y], 20_000_000)
+            for y in (2013, 2016, 2017, 2020, 2025)
+        }
+
+        assert caps == {2013: 2_450_000, 2016: 2_300_000, 2017: 2_200_000, 2020: 1_950_000, 2025: 1_950_000}
+
+    def test_最低保障額は55万円へ下がって65万円へ戻る(self, system_data: SystemData) -> None:
+        floors = {
+            y: calculate_salary_income_deduction(system_data.salary_deduction[y], 1_000_000)
+            for y in (2019, 2020, 2024, 2025)
+        }
+
+        assert floors == {2019: 650_000, 2020: 550_000, 2024: 550_000, 2025: 650_000}
+
+
+class TestBasicDeduction:
+    """基礎控除は対象期間の全年を収録済み（#7・#8 の共有ファイル）。"""
+
+    def test_1995年から2025年まで欠けなく収録されている(self, system_data: SystemData) -> None:
+        assert sorted(system_data.basic_deduction) == list(range(1995, 2026))
+
+    def test_2019年までは所得制限なしの38万円と33万円(self, system_data: SystemData) -> None:
+        for year in range(1995, 2020):
+            rows = system_data.basic_deduction[year]
+            assert len(rows) == 1, f"{year} 年に所得制限の区分がある"
+            assert (rows[0].upper_bound, rows[0].income_tax, rows[0].resident_tax) == (None, 380_000, 330_000)
+
+    def test_2020年から逓減する仕組みが入る(self, system_data: SystemData) -> None:
+        # 所得税は令和2年分、住民税は令和3年度分（＝2020 年の所得）から。切り替わる所得年が一致する。
+        assert len(system_data.basic_deduction[2020]) == 4
+        top = find_basic_deduction(system_data.basic_deduction[2020], 1_000_000)
+        assert (top.income_tax, top.resident_tax) == (480_000, 430_000)
+
+    def test_2025年の上乗せ特例は所得税だけに効く(self, system_data: SystemData) -> None:
+        rows = system_data.basic_deduction[2025]
+        assert find_basic_deduction(rows, 1_000_000).income_tax == 950_000
+        assert find_basic_deduction(rows, 10_000_000).income_tax == 580_000
+        # 上乗せ特例が効く範囲（合計所得 2,350 万円以下）では住民税は 43 万円で据え置き。
+        # 改正は所得税だけなので、調整控除の基礎になる差 5 万円が動かない。
+        assert {r.resident_tax for r in rows if r.upper_bound and r.upper_bound <= 23_500_000} == {430_000}
+        # 2,400 万円超の逓減は住民税にもある（令和3年度分からの仕組み）。
+        assert [r.resident_tax for r in rows if r.income_tax in (320_000, 160_000, 0)] == [290_000, 150_000, 0]
+
+
+class TestTaxReduction:
+    """減税措置は所得税と住民税で適用年がずれるため別ファイル（#9）。"""
+
+    def test_所得税は特別減税から定率減税へ移り2024年に定額減税(self, system_data: SystemData) -> None:
+        assert sorted(system_data.income_tax_reduction) == [1995, 1996, 1998, *range(1999, 2007), 2024]
+
+    def test_1997年分の所得税は特別減税を実施していない(self, system_data: SystemData) -> None:
+        # 橋本内閣が消費税率引上げと合わせて打ち切った年（財務省『平成財政史』）。
+        assert 1997 not in system_data.income_tax_reduction
+
+    def test_住民税は年度指定のため所得税と1年ずれる(self, system_data: SystemData) -> None:
+        assert sorted(system_data.resident_tax_reduction) == [1995, 1997, *range(1998, 2006), 2023]
+
+    def test_定率減税は所得税20パーセント住民税15パーセントで始まる(self, system_data: SystemData) -> None:
+        income = system_data.income_tax_reduction[1999]
+        resident = system_data.resident_tax_reduction[1999]
+
+        assert (income.rate, income.cap) == (Decimal("0.20"), 250_000)
+        assert (resident.rate, resident.cap) == (Decimal("0.15"), 40_000)
+
+    def test_定率減税は半減してから廃止される(self, system_data: SystemData) -> None:
+        # 所得税は平成18年分（2006 年）、住民税は平成18年度分（2005 年の所得）で半減。
+        assert (system_data.income_tax_reduction[2006].rate, system_data.income_tax_reduction[2006].cap) == (
+            Decimal("0.10"),
+            125_000,
+        )
+        assert (system_data.resident_tax_reduction[2005].rate, system_data.resident_tax_reduction[2005].cap) == (
+            Decimal("0.075"),
+            20_000,
+        )
+        assert 2007 not in system_data.income_tax_reduction
+        assert 2006 not in system_data.resident_tax_reduction
+
+    def test_定額の年は率と上限を持たない(self, system_data: SystemData) -> None:
+        fixed = {
+            1998: (system_data.income_tax_reduction[1998], 38_000),
+            2024: (system_data.income_tax_reduction[2024], 30_000),
+            1997: (system_data.resident_tax_reduction[1997], 17_000),
+            2023: (system_data.resident_tax_reduction[2023], 10_000),
+        }
+        for year, (reduction, amount) in fixed.items():
+            assert reduction.fixed == amount, f"{year} 年の定額が {reduction.fixed}"
+            assert (reduction.rate, reduction.cap) == (Decimal("0"), 0), f"{year} 年に定率も入っている"
+
+    def test_定率と定額の併記は受け付けない(self) -> None:
+        with pytest.raises(ValueError, match="定率と定額の両方"):
+            TaxReduction(year=1998, name="特別減税", rate=Decimal("0.15"), cap=50_000, fixed=38_000, source="テスト用")
+
+    def test_定率なのに上限がなければ受け付けない(self) -> None:
+        with pytest.raises(ValueError, match="率と上限の両方が必要"):
+            TaxReduction(year=1999, name="定率減税", rate=Decimal("0.20"), cap=0, fixed=0, source="テスト用")

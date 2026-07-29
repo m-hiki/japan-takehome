@@ -74,3 +74,54 @@ class TestInvariants:
     def test_年収が0以下ならエラー(self, system_data: SystemData) -> None:
         with pytest.raises(ValueError, match="年収は正の値"):
             calculate_burden(system_data.for_year(2025), 0)
+
+
+class TestReductionEffect:
+    """減税措置が手取りに現れることを、実データを通して確認する。
+
+    所得税と住民税で適用年が 1 年ずれるため、片方だけが減税される年がある。
+    ずれを取り違えるとここが壊れる。
+    """
+
+    INCOME = 5_000_000
+
+    def _tax(self, system_data: SystemData, year: int) -> tuple[int, int]:
+        row = calculate_burden(system_data.for_year(year), self.INCOME)
+        return row.income_tax, row.resident_tax
+
+    def test_1996年は住民税だけ特別減税がなくなる(self, system_data: SystemData) -> None:
+        # 所得税は平成8年分も特別減税を継続。住民税は平成9年度分が対象外になるため
+        # 上限 2 万円ぶんそのまま増える（速算表も均等割も 1995 年と同じ）。
+        income_1995, resident_1995 = self._tax(system_data, 1995)
+        income_1996, resident_1996 = self._tax(system_data, 1996)
+
+        assert income_1996 == income_1995
+        assert resident_1996 - resident_1995 == 20_000
+
+    def test_1997年は所得税だけ特別減税がなくなる(self, system_data: SystemData) -> None:
+        # 所得税は平成9年分で打切り。住民税は平成10年度分の定額 17,000 円が効く。
+        income_1996, resident_1996 = self._tax(system_data, 1996)
+        income_1997, resident_1997 = self._tax(system_data, 1997)
+
+        assert income_1997 > income_1996
+        assert resident_1996 - resident_1997 == 19_100  # 17,000 円 + 社会保険料控除の増分
+
+    def test_2024年の定額減税は復興特別所得税にも波及する(self, system_data: SystemData) -> None:
+        # 3 万円を算出税額から引くため、その 2.1% ぶん（630 円）も一緒に減る。
+        row = calculate_burden(system_data.for_year(2024), self.INCOME)
+        no_reduction = system_data.for_year(2024).model_copy(update={"income_tax_reduction": None})
+
+        assert calculate_burden(no_reduction, self.INCOME).income_tax - row.income_tax == 30_600
+
+    def test_2023年は住民税だけ定額減税が効く(self, system_data: SystemData) -> None:
+        # 令和6年度分個人住民税は令和5年（2023 年）の所得にかかる。
+        system = system_data.for_year(2023)
+
+        assert system.resident_tax_reduction is not None
+        assert system.income_tax_reduction is None
+
+    def test_減税がない年は制度データにも行がない(self, system_data: SystemData) -> None:
+        for year in (2007, 2013, 2020, 2025):
+            system = system_data.for_year(year)
+            assert system.income_tax_reduction is None
+            assert system.resident_tax_reduction is None
