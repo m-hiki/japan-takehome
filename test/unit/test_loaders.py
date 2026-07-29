@@ -220,7 +220,7 @@ class TestIncomeTax:
             after = apply_brackets(brackets, bracket.upper_bound + 1)
             assert 0 <= after - before < 100, f"{year} 年の {bracket.upper_bound:,} 円で不連続"
 
-    def test_復興特別所得税は2013年から2025年まで21パーセント(self, system_data: SystemData) -> None:
+    def test_復興特別所得税は2013年から2025年まで税率2_1パーセント(self, system_data: SystemData) -> None:
         assert sorted(system_data.special_income_tax) == list(range(2013, 2026))
         assert {r.rate for r in system_data.special_income_tax.values()} == {Decimal("0.021")}
 
