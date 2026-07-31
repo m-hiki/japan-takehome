@@ -12,8 +12,7 @@
 雇用保険は**労使で料率そのものが違う**（雇用保険二事業の分は事業主のみが負担する）ので、
 それぞれの料率をそのまま使う。差し引きでは求められない。
 
-労災保険と子ども・子育て拠出金も事業主が全額を負担するが、料率が未収録のため
-本モジュールには関数がない（Issue #12）。
+労災保険も事業主が全額を負担する。子ども・子育て拠出金は料率が未収録のため関数がない（Issue #12）。
 """
 
 from collections.abc import Sequence
@@ -25,6 +24,7 @@ from japan_takehome.models.system import (
     HealthInsuranceRate,
     PensionRate,
     RemunerationGrade,
+    WorkersAccidentRate,
 )
 
 MONTHS_PER_YEAR = 12
@@ -99,3 +99,12 @@ def calculate_employment_insurance_employer(rate: EmploymentInsuranceRate, month
     折半ではないため労使合計から引く形では求められない。
     """
     return _annual_premium(monthly_income, rate.employer_rate)
+
+
+def calculate_workers_accident_insurance(rate: WorkersAccidentRate, annual_income: int) -> int:
+    """労災保険料（事業主が全額負担・年額）。
+
+    健康保険・厚生年金と違い**賃金総額**（本データセットでは年収）に料率を掛ける。
+    月ごとの天引きがなく年度単位で納める制度なので、月額で丸めず年額で丸める。
+    """
+    return yen_half_up(Decimal(annual_income) * rate.rate)

@@ -479,3 +479,31 @@ class TestTaxReduction:
     def test_定率なのに上限がなければ受け付けない(self) -> None:
         with pytest.raises(ValueError, match="率と上限の両方が必要"):
             TaxReduction(year=1999, name="定率減税", rate=Decimal("0.20"), cap=0, fixed=0, source="テスト用")
+
+
+class TestWorkersAccident:
+    """労災保険は対象期間の全年を収録済み（#12）。事業主が全額を負担する。"""
+
+    def test_1995年から2025年まで欠けなく収録されている(self, system_data: SystemData) -> None:
+        assert sorted(system_data.workers_accident) == list(range(1995, 2026))
+
+    def test_収録しているのはその他の各種事業だけ(self, system_data: SystemData) -> None:
+        # 業種を増やすなら year だけでは引けなくなるので、そのときはローダの持ち方から変える。
+        assert {r.business_type for r in system_data.workers_accident.values()} == {"その他の各種事業"}
+
+    def test_改定は4月1日でデータ上の年とそのまま対応する(self, system_data: SystemData) -> None:
+        # 労災保険率の改定はいずれも 4 月 1 日施行で、基準日（その年の 4 月 1 日）と一致する。
+        # 平成元年 6 → 平成13年 5.5 → 平成15年 5 → 平成18年 4.5 → 平成21年 3（以後据置）。
+        rates = {y: system_data.workers_accident[y].rate for y in system_data.workers_accident}
+        changes = {y: rates[y] for y in sorted(rates) if y == 1995 or rates[y] != rates[y - 1]}
+
+        assert changes == {
+            1995: Decimal("0.006"),
+            2001: Decimal("0.0055"),
+            2003: Decimal("0.005"),
+            2006: Decimal("0.0045"),
+            2009: Decimal("0.003"),
+        }
+
+    def test_2009年以降は3パーミルで据え置かれている(self, system_data: SystemData) -> None:
+        assert {system_data.workers_accident[y].rate for y in range(2009, 2026)} == {Decimal("0.003")}

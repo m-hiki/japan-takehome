@@ -17,6 +17,7 @@ from japan_takehome.models.system import (
     SalaryDeductionBracket,
     SpecialIncomeTaxRate,
     TaxReduction,
+    WorkersAccidentRate,
     YearSystem,
 )
 
@@ -40,5 +41,6 @@ __all__ = [
     "SalaryDeductionBracket",
     "SpecialIncomeTaxRate",
     "TaxReduction",
+    "WorkersAccidentRate",
     "YearSystem",
 ]

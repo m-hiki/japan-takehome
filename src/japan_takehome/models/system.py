@@ -48,6 +48,21 @@ class EmploymentInsuranceRate(YearRecord):
     employer_rate: Decimal = Field(gt=0, description="事業主負担の保険料率（失業等給付分 + 雇用保険二事業分）")
 
 
+class WorkersAccidentRate(YearRecord):
+    """労災保険料率。**事業主が全額を負担する**ため被保険者負担割合を持たない。
+
+    料率は業種別で、令和 6 年 4 月施行の表では 2.5/1000 から 88/1000 まで 35 倍の幅がある。
+    本データセットは固定条件として事務職を含む「その他の各種事業」を採る
+    （`Conditions.business_type`。`docs/assumptions.md`）。収録しているのはその 1 業種だけなので、
+    年で一意に引ける。
+
+    標準報酬月額ではなく**賃金総額**（本データセットでは年収）に掛ける点が健康保険・厚生年金と異なる。
+    """
+
+    business_type: str = Field(min_length=1, description="労災保険率表の事業の種類")
+    rate: Decimal = Field(gt=0, description="労災保険率（事業主が全額負担）")
+
+
 class RemunerationBoundary(_Record):
     """標準報酬月額 1 つ分の区切り（`remuneration_grades.csv` の 1 行）。
 
@@ -205,6 +220,7 @@ class YearSystem(BaseModel):
     health_insurance: HealthInsuranceRate
     pension: PensionRate
     employment_insurance: EmploymentInsuranceRate
+    workers_accident: WorkersAccidentRate
     health_grades: tuple[RemunerationGrade, ...]
     pension_grades: tuple[RemunerationGrade, ...]
     salary_deduction: tuple[SalaryDeductionBracket, ...]

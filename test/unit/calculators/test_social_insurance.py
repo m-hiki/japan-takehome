@@ -14,6 +14,7 @@ from japan_takehome.calculators.social_insurance import (
     calculate_pension_insurance,
     calculate_pension_insurance_employer,
     calculate_pension_insurance_total,
+    calculate_workers_accident_insurance,
     find_standard_remuneration,
 )
 from japan_takehome.loaders.raw import SystemData
@@ -23,6 +24,7 @@ from japan_takehome.models.system import (
     HealthInsuranceRate,
     PensionRate,
     RemunerationGrade,
+    WorkersAccidentRate,
 )
 
 SOURCE = "テスト用"
@@ -198,3 +200,32 @@ class TestEmployerPremiumsAgainstRealData:
             assert calculate_employment_insurance_employer(
                 system.employment_insurance, monthly
             ) > calculate_employment_insurance(system.employment_insurance, monthly), f"{year} 年で逆転している"
+
+
+class TestWorkersAccidentPremium:
+    """労災保険料（事業主が全額負担）。"""
+
+    def _rate(self, rate: str = "0.003") -> WorkersAccidentRate:
+        return WorkersAccidentRate(year=2025, business_type="その他の各種事業", rate=Decimal(rate), source=SOURCE)
+
+    def test_年収に料率を掛ける(self) -> None:
+        # 5,000,000 × 3/1000 = 15,000 円/年
+        assert calculate_workers_accident_insurance(self._rate(), 5_000_000) == 15_000
+
+    def test_標準報酬月額ではなく賃金総額に掛かる(self) -> None:
+        # 標準報酬月額なら上限（1,390,000 円）で頭打ちになるが、労災は年収がそのまま基礎になる。
+        assert calculate_workers_accident_insurance(self._rate(), 20_000_000) == 60_000
+
+    def test_月額ではなく年額で丸める(self) -> None:
+        # 他の 3 制度は月額で丸めて 12 倍するが、労災は年度単位で納めるため年額で丸める。
+        # 年額: 3,333,333 × 5.5/1000 = 18,333.33 → 18,333 円
+        # 月額で丸めていたら: round(277,777 × 5.5/1000) = round(1,527.77) = 1,528 → 18,336 円
+        assert calculate_workers_accident_insurance(self._rate("0.0055"), 3_333_333) == 18_333
+
+    def test_1995年の料率は2025年の2倍になる(self, system_data: SystemData) -> None:
+        # 6/1000（平成元年〜）→ 3/1000（平成21年〜）。事業主負担は半減している。
+        income = 5_000_000
+        old = calculate_workers_accident_insurance(system_data.for_year(1995).workers_accident, income)
+        new = calculate_workers_accident_insurance(system_data.for_year(2025).workers_accident, income)
+
+        assert (old, new) == (30_000, 15_000)
