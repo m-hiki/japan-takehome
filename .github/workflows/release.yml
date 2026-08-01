@@ -30,9 +30,10 @@ jobs:
         run: make ci
 
       # pyproject.toml の version とタグがずれているとリリースの意味が失われる。
+      # 抽出は make version（Makefile）に寄せてある。
       - name: Verify tag matches pyproject version
         run: |
-          version=$(grep -m1 '^version = ' pyproject.toml | sed 's/version = "\(.*\)"/\1/')
+          version=$(make --silent version)
           tag="${GITHUB_REF_NAME#v}"
           if [ "$version" != "$tag" ]; then
             echo "❌ pyproject.toml の version ($version) とタグ ($tag) が一致しない"
