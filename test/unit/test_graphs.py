@@ -4,7 +4,8 @@ PNG 自体は環境によってバイト単位で一致しないため比較し�
 代わりに、描画前に決まる目盛りの選び方だけを検査する。
 """
 
-from japan_takehome.graphs import _year_ticks
+from japan_takehome.graphs import _income_label, _year_ticks
+from japan_takehome.models.conditions import TARGET_INCOMES
 
 
 class TestYearTicks:
@@ -25,3 +26,21 @@ class TestYearTicks:
 
     def test_1年だけなら目盛りも1つ(self) -> None:
         assert _year_ticks([2025]) == [2025]
+
+
+class TestIncomeLabel:
+    def test_100万円単位の帯は整数で表す(self) -> None:
+        assert _income_label(3_000_000) == "¥3M"
+        assert _income_label(20_000_000) == "¥20M"
+
+    def test_端数のある帯は小数第1位まで出す(self) -> None:
+        # 整数除算だけだと 100 / 120 / 150 / 180 万円がすべて «¥1M» になる。
+        labels = [_income_label(i) for i in (1_000_000, 1_200_000, 1_500_000, 1_800_000)]
+
+        assert labels == ["¥1M", "¥1.2M", "¥1.5M", "¥1.8M"]
+        assert len(set(labels)) == 4
+
+    def test_対象年収帯のラベルが重複しない(self) -> None:
+        labels = [_income_label(i) for i in TARGET_INCOMES]
+
+        assert len(set(labels)) == len(TARGET_INCOMES)

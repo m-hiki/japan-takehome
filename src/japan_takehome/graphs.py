@@ -110,8 +110,12 @@ def _year_ticks(years: Sequence[int]) -> list[int]:
 
 
 def _income_label(income: int) -> str:
-    """年収を「¥3M」形式で表す。"""
-    return f"¥{income // 1_000_000}M"
+    """年収を「¥3M」形式で表す。100 万円未満の端数がある帯は「¥1.2M」と小数第 1 位まで出す。
+
+    整数除算だけだと 100 / 120 / 150 / 180 万円がすべて «¥1M» になってしまう。
+    """
+    millions = income / 1_000_000
+    return f"¥{millions:.0f}M" if income % 1_000_000 == 0 else f"¥{millions:.1f}M"
 
 
 def _save(fig: Figure, path: Path) -> None:

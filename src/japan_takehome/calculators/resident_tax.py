@@ -1,8 +1,8 @@
 """住民税の計算（年度非依存の純粋関数）。
 
 適用順序:
-  給与所得 → 所得控除（社会保険料控除・住民税の基礎控除）→ 課税所得 → 速算表 → 所得割
-  → 調整控除 → 定率減税 → 100 円未満切捨て → 均等割を加算
+  給与所得 → 非課税限度額の判定 → 所得控除（社会保険料控除・住民税の基礎控除）→ 課税所得
+  → 速算表 → 所得割 → 調整控除 → 定率減税 → 100 円未満切捨て → 均等割を加算
 
 住民税は「前年の所得」に対して翌年度課税される。本データセットは年 N の行に
 **年 N の所得に課される住民税**を入れるため、渡される制度パラメータは年度 N+1 のものになる
@@ -19,6 +19,7 @@ from japan_takehome.calculators.rounding import floor_to, yen_floor
 from japan_takehome.models.system import (
     ResidentTaxAdjustment,
     ResidentTaxBracket,
+    ResidentTaxExemption,
     ResidentTaxPerCapita,
     TaxReduction,
 )
@@ -63,24 +64,32 @@ def calculate_adjustment_deduction(adjustments: Sequence[ResidentTaxAdjustment],
     return max(yen_floor(Decimal(remainder) * ADJUSTMENT_RATE), ADJUSTMENT_MINIMUM)
 
 
+def is_exempt(exemption: ResidentTaxExemption, total_income: int) -> bool:
+    """非課税限度額の判定。合計所得金額が限度額**以下**なら均等割も所得割も課さない。"""
+    return total_income <= exemption.total_income_limit
+
+
 def calculate_resident_tax(
     brackets: Sequence[ResidentTaxBracket],
     per_capita: ResidentTaxPerCapita,
     adjustments: Sequence[ResidentTaxAdjustment],
+    exemption: ResidentTaxExemption,
+    total_income: int,
     taxable_income: int,
     reduction: TaxReduction | None = None,
 ) -> int:
     """住民税の年税額（所得割 + 均等割）。
 
-    所得割が 0 以下になる場合は均等割も課さず 0 を返す。実際の制度では所得割が 0 でも
-    均等割だけが課される「均等割のみ課税」がありうるが、その境目を決める非課税限度額は
-    本データセットの対象外（`docs/assumptions.md`）。対象年収帯（200 万円以上）では
-    所得割が必ず発生するため、この簡略化は生成値に影響しない。
+    判定は 2 段階。まず**合計所得金額**が非課税限度額以下なら全額非課税。超えていれば
+    所得割を計算し、**所得割が 0 でも均等割は課される**（「均等割のみ課税」の帯）。
+
+    この帯は給与収入 110 万円前後から始まる（令和 8 年度分の場合）。所得控除で課税所得が
+    0 になっても、合計所得金額が限度額を超えていれば均等割 5,000 円が残る。
     """
+    if is_exempt(exemption, total_income):
+        return 0
     levy = calculate_income_levy(brackets, taxable_income)
     levy = max(levy - calculate_adjustment_deduction(adjustments, taxable_income), 0)
     # 減税措置は所得割からのみ控除する（均等割は対象外）。
     levy = reduction_module.apply(levy, reduction)
-    if levy <= 0:
-        return 0
     return floor_to(levy, RESIDENT_TAX_UNIT) + per_capita.per_capita

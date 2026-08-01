@@ -65,11 +65,30 @@ class TestInvariants:
         assert row.effective_burden_rate + row.take_home_rate == pytest.approx(1.0)
         assert 0 < row.effective_burden_rate < 1
 
-    def test_収録年すべてで年収が高いほど実効負担率が上がる(self, system_data: SystemData) -> None:
+    def test_年収200万円以上では年収が高いほど実効負担率が上がる(self, system_data: SystemData) -> None:
+        # 200 万円未満は標準報酬月額の刻みで単調にならない（下のテストを参照）。
         for year in system_data.available_years:
             system = system_data.for_year(year)
-            rates = [calculate_burden(system, income).effective_burden_rate for income in TARGET_INCOMES]
+            rates = [
+                calculate_burden(system, income).effective_burden_rate
+                for income in TARGET_INCOMES
+                if income >= 2_000_000
+            ]
             assert rates == sorted(rates), f"{year} 年で実効負担率が単調増加していない"
+
+    def test_低所得帯は標準報酬月額の刻みで負担率が逆転する(self, system_data: SystemData) -> None:
+        # 年収 100 万円は月収 83,333 円だが標準報酬月額は 88,000 円に切り上がるため、
+        # 実収入より高い基準で保険料がかかる。年収 120 万円（月収 100,000 円 → 標準報酬
+        # 98,000 円）は逆に低い基準になるので、負担率が下がる。
+        # 制度の刻みから生じる実在の現象であり、計算の誤りではない。
+        for year in system_data.available_years:
+            system = system_data.for_year(year)
+            low = calculate_burden(system, 1_000_000)
+            higher = calculate_burden(system, 1_200_000)
+
+            assert low.standard_remuneration_health > low.monthly_income
+            assert higher.standard_remuneration_health < higher.monthly_income
+            assert higher.effective_burden_rate < low.effective_burden_rate, f"{year} 年で逆転していない"
 
     def test_年収が0以下ならエラー(self, system_data: SystemData) -> None:
         with pytest.raises(ValueError, match="年収は正の値"):

@@ -193,6 +193,24 @@ class ResidentTaxPerCapita(YearRecord):
     per_capita: int = Field(ge=0, description="均等割の年額（森林環境税・復興財源の上乗せを含む）")
 
 
+class ResidentTaxExemption(YearRecord):
+    """住民税の非課税限度額（東京都特別区＝1 級地）。
+
+    合計所得金額がこの額**以下**なら均等割も所得割も課さない。生活保護基準を勘案して
+    定められており、級地区分に応じた率（1 級地 1.0 / 2 級地 0.9 / 3 級地 0.8）を掛ける。
+
+    本来は「基本額 × 世帯人員数 + 加算額」で、加算額は均等割と所得割で異なる（21 万円 / 32 万円）。
+    ただし**加算額は扶養親族等がいる場合にのみ付く**ため、固定条件（扶養なし・配偶者なし）では
+    どちらも基本額だけになり 1 つの額で足りる。扶養を扱えるようにする際は均等割用と所得割用を
+    分ける必要がある。
+
+    限度額は**合計所得金額**で判定するので、給与所得控除が動くと給与収入ベースの
+    非課税ラインも動く（令和 8 年度分は給与収入 110 万円、令和 9 年度分は 119 万円）。
+    """
+
+    total_income_limit: int = Field(gt=0, description="この額以下なら非課税となる合計所得金額")
+
+
 class ResidentTaxAdjustment(YearRecord):
     """調整控除の基礎となる人的控除 1 つ分の差額（所得税の控除額 − 住民税の控除額）。
 
@@ -265,6 +283,7 @@ class YearSystem(BaseModel):
     income_tax_brackets: tuple[IncomeTaxBracket, ...]
     resident_tax_brackets: tuple[ResidentTaxBracket, ...]
     resident_tax_per_capita: ResidentTaxPerCapita
+    resident_tax_exemption: ResidentTaxExemption
     resident_tax_adjustments: tuple[ResidentTaxAdjustment, ...] = ()
     special_income_tax: SpecialIncomeTaxRate | None = None
     income_tax_reduction: TaxReduction | None = None
