@@ -12,6 +12,7 @@ from japan_takehome.calculators.income_tax import (
 )
 from japan_takehome.calculators.resident_tax import calculate_income_levy
 from japan_takehome.loaders.raw import SystemData, load_system_data
+from japan_takehome.models.conditions import DEFAULT_CONDITIONS
 from japan_takehome.models.system import TaxReduction
 
 EXPECTED_YEARS = list(range(1995, 2026))
@@ -44,6 +45,23 @@ class TestLoadSystemData:
     def test_未収録の年はエラーになる(self, system_data: SystemData) -> None:
         with pytest.raises(ValueError, match="1994 年の制度データが未収録"):
             system_data.for_year(1994)
+
+    def test_必須テーブルが1つ欠けてもValueErrorになる(self, system_data: SystemData) -> None:
+        # `for_year` が直接添字参照するテーブルは、すべて未収録チェックの対象でなければ
+        # KeyError で落ちてエラーメッセージが揃わない。
+        for field in (
+            "health_insurance",
+            "pension",
+            "employment_insurance",
+            "workers_accident",
+            "child_care_contribution",
+            "resident_tax_per_capita",
+        ):
+            table = getattr(system_data, field)
+            broken = system_data.model_copy(update={field: {y: v for y, v in table.items() if y != 2020}})
+
+            with pytest.raises(ValueError, match="2020 年の制度データが未収録"):
+                broken.for_year(2020)
 
     def test_すべての制度データに出典がある(self, system_data: SystemData) -> None:
         # 任意テーブル（special_income_tax / *_tax_reduction）も対象に含める。
@@ -479,3 +497,32 @@ class TestTaxReduction:
     def test_定率なのに上限がなければ受け付けない(self) -> None:
         with pytest.raises(ValueError, match="率と上限の両方が必要"):
             TaxReduction(year=1999, name="定率減税", rate=Decimal("0.20"), cap=0, fixed=0, source="テスト用")
+
+
+class TestWorkersAccident:
+    """労災保険は対象期間の全年を収録済み（#12）。事業主が全額を負担する。"""
+
+    def test_1995年から2025年まで欠けなく収録されている(self, system_data: SystemData) -> None:
+        assert sorted(system_data.workers_accident) == list(range(1995, 2026))
+
+    def test_収録している業種は固定条件と一致する(self, system_data: SystemData) -> None:
+        # 料率は year で一意に引いており business_type では引かない。だからこそ、収録データの業種が
+        # 固定条件とずれていないことをここで担保する。業種を増やすならローダの持ち方から変える。
+        assert {r.business_type for r in system_data.workers_accident.values()} == {DEFAULT_CONDITIONS.business_type}
+
+    def test_改定は4月1日でデータ上の年とそのまま対応する(self, system_data: SystemData) -> None:
+        # 労災保険率の改定はいずれも 4 月 1 日施行で、基準日（その年の 4 月 1 日）と一致する。
+        # 平成元年 6 → 平成13年 5.5 → 平成15年 5 → 平成18年 4.5 → 平成21年 3（以後据置）。
+        rates = {y: system_data.workers_accident[y].rate for y in system_data.workers_accident}
+        changes = {y: rates[y] for y in sorted(rates) if y == 1995 or rates[y] != rates[y - 1]}
+
+        assert changes == {
+            1995: Decimal("0.006"),
+            2001: Decimal("0.0055"),
+            2003: Decimal("0.005"),
+            2006: Decimal("0.0045"),
+            2009: Decimal("0.003"),
+        }
+
+    def test_2009年以降は3パーミルで据え置かれている(self, system_data: SystemData) -> None:
+        assert {system_data.workers_accident[y].rate for y in range(2009, 2026)} == {Decimal("0.003")}

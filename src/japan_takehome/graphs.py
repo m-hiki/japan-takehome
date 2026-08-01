@@ -214,6 +214,75 @@ def plot_burden_breakdown(frame: pd.DataFrame, path: Path) -> None:
     _save(fig, path)
 
 
+LABOR_COST_COMPONENTS: tuple[tuple[str, str], ...] = (
+    ("take_home", "Take-home"),
+    ("__employee_burden", "Employee burden"),
+    ("employer_total", "Employer burden"),
+)
+"""総人件費の内訳。左から «手取り / 本人負担 / 事業主負担» の順に積む。"""
+
+
+def plot_labor_cost_breakdown(frame: pd.DataFrame, path: Path) -> None:
+    """最新年について「会社が支払う総額」がどう分配されるかを横積み棒で描く。
+
+    額面年収は総人件費の一部でしかない。手取りが総人件費に占める割合を直接ラベルする。
+    """
+    year = int(frame["year"].max())
+    target = frame[frame["year"] == year].sort_values("annual_income").copy()
+    target["__employee_burden"] = target["total_burden"]
+    labels = [_income_label(income) for income in target["annual_income"]]
+    positions = range(len(target))
+
+    fig, ax = plt.subplots(figsize=(9, 6))
+    left = pd.Series(0.0, index=target.index)
+    for color, (column, label) in zip(CATEGORICAL[: len(LABOR_COST_COMPONENTS)], LABOR_COST_COMPONENTS, strict=True):
+        width = target[column] / target["total_labor_cost"] * 100
+        ax.barh(
+            list(positions),
+            width,
+            left=left,
+            color=color,
+            height=0.62,
+            edgecolor=SURFACE,
+            linewidth=2,
+            label=label,
+        )
+        left = left + width
+
+    # 手取りが総人件費に占める割合を棒の左端に直接ラベルする。
+    shares = target["take_home"] / target["total_labor_cost"] * 100
+    for position, share in zip(positions, shares, strict=True):
+        ax.annotate(
+            f"{share:.1f}%",
+            xy=(share, position),
+            xytext=(-6, 0),
+            textcoords="offset points",
+            va="center",
+            ha="right",
+            color=SURFACE,
+            fontsize=9,
+            fontweight="bold",
+        )
+
+    ax.set_yticks(list(positions), labels)
+    ax.invert_yaxis()
+    ax.set_xlim(0, 100)
+    ax.xaxis.set_major_formatter(lambda value, _: f"{value:.0f}%")
+    _title(
+        ax,
+        f"Where total labor cost goes ({year})",
+        "Share of total labor cost (gross pay + employer contributions) · Tokyo / under 40 / no dependents",
+    )
+    ax.set_xlabel("Share of total labor cost", color=INK_MUTED, fontsize=9)
+    _style_axes(ax, grid_axis="x")
+
+    legend = ax.legend(frameon=False, loc="lower center", bbox_to_anchor=(0.5, -0.16), ncol=3, fontsize=9)
+    for text in legend.get_texts():
+        text.set_color(INK_SECONDARY)
+
+    _save(fig, path)
+
+
 def plot(dataset_path: Path, output_dir: Path) -> list[Path]:
     """生成データセットからすべてのグラフを描き直す。"""
     if not dataset_path.is_file():
@@ -224,6 +293,7 @@ def plot(dataset_path: Path, output_dir: Path) -> list[Path]:
     burden_path = output_dir / "effective_burden_rate_trend.png"
     take_home_path = output_dir / "take_home_rate_trend.png"
     breakdown_path = output_dir / "burden_breakdown_by_income.png"
+    labor_cost_path = output_dir / "labor_cost_breakdown.png"
 
     _plot_rate_trend(
         frame,
@@ -240,5 +310,6 @@ def plot(dataset_path: Path, output_dir: Path) -> list[Path]:
         take_home_path,
     )
     plot_burden_breakdown(frame, breakdown_path)
+    plot_labor_cost_breakdown(frame, labor_cost_path)
 
-    return [burden_path, take_home_path, breakdown_path]
+    return [burden_path, take_home_path, breakdown_path, labor_cost_path]

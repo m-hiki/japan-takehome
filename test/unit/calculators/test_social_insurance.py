@@ -5,16 +5,28 @@ from decimal import Decimal
 import pytest
 
 from japan_takehome.calculators.social_insurance import (
+    MONTHS_PER_YEAR,
+    calculate_child_care_contribution,
     calculate_employment_insurance,
+    calculate_employment_insurance_employer,
     calculate_health_insurance,
+    calculate_health_insurance_employer,
+    calculate_health_insurance_total,
     calculate_pension_insurance,
+    calculate_pension_insurance_employer,
+    calculate_pension_insurance_total,
+    calculate_workers_accident_insurance,
     find_standard_remuneration,
 )
+from japan_takehome.loaders.raw import SystemData
+from japan_takehome.models.conditions import TARGET_INCOMES
 from japan_takehome.models.system import (
+    ChildCareContributionRate,
     EmploymentInsuranceRate,
     HealthInsuranceRate,
     PensionRate,
     RemunerationGrade,
+    WorkersAccidentRate,
 )
 
 SOURCE = "テスト用"
@@ -69,12 +81,175 @@ class TestPremiums:
         )
         assert calculate_employment_insurance(rate, 416_666) == 27_504
 
-    def test_雇用保険料の計算には事業主負担率を使わない(self) -> None:
-        # employer_rate は #12（雇用主負担分の可視化）のために保持しているだけで、
-        # 本人負担の計算結果には影響しない。
+    def test_本人負担の計算には事業主負担率を使わない(self) -> None:
+        # 本人負担は employee_rate だけで決まる。employer_rate を変えても動かないこと。
         base = EmploymentInsuranceRate(
             year=2025, employee_rate=Decimal("0.0055"), employer_rate=Decimal("0.009"), source=SOURCE
         )
         doubled = base.model_copy(update={"employer_rate": Decimal("0.018")})
 
         assert calculate_employment_insurance(base, 416_666) == calculate_employment_insurance(doubled, 416_666)
+
+
+class TestEmployerPremiums:
+    """労使で分担する 3 制度の事業主負担（Issue #12）。
+
+    事業主が全額を負担する労災保険と拠出金は別クラスで扱う。
+    """
+
+    def _health(self) -> HealthInsuranceRate:
+        return HealthInsuranceRate(
+            year=2025, total_rate=Decimal("0.0991"), employee_share=Decimal("0.5"), source=SOURCE
+        )
+
+    def _pension(self) -> PensionRate:
+        return PensionRate(year=2025, total_rate=Decimal("0.183"), employee_share=Decimal("0.5"), source=SOURCE)
+
+    def _employment(self) -> EmploymentInsuranceRate:
+        return EmploymentInsuranceRate(
+            year=2025, employee_rate=Decimal("0.0055"), employer_rate=Decimal("0.009"), source=SOURCE
+        )
+
+    def test_健康保険の労使合計は折半額の2倍になるとは限らない(self) -> None:
+        # 410,000 × 9.91% = 40,631 円/月 → 487,572 円/年（労使合計）
+        # 折半額は 20,315.5 → 四捨五入で 20,316 円/月 = 243,792 円/年（本人）
+        # 事業主は 487,572 - 243,792 = 243,780 円/年 で、本人より 12 円（1 円 × 12 か月）少ない。
+        rate = self._health()
+
+        assert calculate_health_insurance_total(rate, 410_000) == 487_572
+        assert calculate_health_insurance(rate, 410_000) == 243_792
+        assert calculate_health_insurance_employer(rate, 410_000) == 243_780
+
+    def test_健康保険は本人と事業主の合計が労使合計と一致する(self) -> None:
+        # 差し引きで求める理由がこれ。割合から独立に計算すると丸めでずれる。
+        rate = self._health()
+        for standard in (58_000, 220_000, 410_000, 650_000, 1_390_000):
+            total = calculate_health_insurance_total(rate, standard)
+            employee = calculate_health_insurance(rate, standard)
+            employer = calculate_health_insurance_employer(rate, standard)
+
+            assert employee + employer == total, f"標準報酬月額 {standard:,} 円でずれる"
+
+    def test_厚生年金は本人と事業主の合計が労使合計と一致する(self) -> None:
+        rate = self._pension()
+        for standard in (88_000, 240_000, 410_000, 650_000):
+            total = calculate_pension_insurance_total(rate, standard)
+            employee = calculate_pension_insurance(rate, standard)
+            employer = calculate_pension_insurance_employer(rate, standard)
+
+            assert employee + employer == total, f"標準報酬月額 {standard:,} 円でずれる"
+
+    def test_厚生年金の事業主負担は令和7年の手計算値と一致する(self) -> None:
+        # 410,000 × 18.3% = 75,030 円/月（労使合計）→ 折半 37,515 円/月
+        # 労使合計 900,360 - 本人 450,180 = 450,180 円/年
+        rate = self._pension()
+
+        assert calculate_pension_insurance_total(rate, 410_000) == 900_360
+        assert calculate_pension_insurance_employer(rate, 410_000) == 450_180
+
+    def test_雇用保険の事業主負担は労働者負担より大きい(self) -> None:
+        # 416,666 × 0.9% = 3,749.994 → 3,750 円/月 → 45,000 円/年
+        rate = self._employment()
+
+        assert calculate_employment_insurance_employer(rate, 416_666) == 45_000
+        assert calculate_employment_insurance_employer(rate, 416_666) > calculate_employment_insurance(rate, 416_666)
+
+    def test_雇用保険は折半ではないので差し引きでは求められない(self) -> None:
+        # 労使合計 = 5.5/1000 + 9/1000 = 14.5/1000。事業主負担は合計の半分ではない。
+        rate = self._employment()
+        employee = calculate_employment_insurance(rate, 416_666)
+        employer = calculate_employment_insurance_employer(rate, 416_666)
+
+        assert employer != employee
+        # 雇用保険二事業の分（事業主のみ負担）が差になる。2025 年度は 3.5/1000。
+        assert employer - employee == calculate_employment_insurance(
+            rate.model_copy(update={"employee_rate": Decimal("0.0035")}), 416_666
+        )
+
+
+class TestEmployerPremiumsAgainstRealData:
+    """実データ（1995〜2025 年 × 12 年収帯）で事業主負担の不変条件を確かめる。
+
+    料率は年で変わり `employee_share` が 0.5 でない年がありうるため、
+    作り物の料率だけでなく収録済みの全年で成り立つことを見る。
+    """
+
+    def test_全年全年収で本人と事業主の合計が労使合計と一致する(self, system_data: SystemData) -> None:
+        for year in system_data.available_years:
+            system = system_data.for_year(year)
+            for income in TARGET_INCOMES:
+                monthly = income // MONTHS_PER_YEAR
+                health_standard = find_standard_remuneration(system.health_grades, monthly)
+                pension_standard = find_standard_remuneration(system.pension_grades, monthly)
+
+                assert calculate_health_insurance(system.health_insurance, health_standard) + (
+                    calculate_health_insurance_employer(system.health_insurance, health_standard)
+                ) == calculate_health_insurance_total(system.health_insurance, health_standard), (
+                    f"{year} 年・年収 {income:,} 円の健康保険でずれる"
+                )
+                assert calculate_pension_insurance(system.pension, pension_standard) + (
+                    calculate_pension_insurance_employer(system.pension, pension_standard)
+                ) == calculate_pension_insurance_total(system.pension, pension_standard), (
+                    f"{year} 年・年収 {income:,} 円の厚生年金でずれる"
+                )
+
+    def test_全年で雇用保険の事業主負担が労働者負担を上回る(self, system_data: SystemData) -> None:
+        # 雇用保険二事業の分は常に事業主のみが負担するため、逆転する年はない。
+        for year in system_data.available_years:
+            system = system_data.for_year(year)
+            monthly = 5_000_000 // MONTHS_PER_YEAR
+
+            assert calculate_employment_insurance_employer(
+                system.employment_insurance, monthly
+            ) > calculate_employment_insurance(system.employment_insurance, monthly), f"{year} 年で逆転している"
+
+
+class TestWorkersAccidentPremium:
+    """労災保険料（事業主が全額負担）。"""
+
+    def _rate(self, rate: str = "0.003") -> WorkersAccidentRate:
+        return WorkersAccidentRate(year=2025, business_type="その他の各種事業", rate=Decimal(rate), source=SOURCE)
+
+    def test_年収に料率を掛ける(self) -> None:
+        # 5,000,000 × 3/1000 = 15,000 円/年
+        assert calculate_workers_accident_insurance(self._rate(), 5_000_000) == 15_000
+
+    def test_標準報酬月額ではなく賃金総額に掛かる(self) -> None:
+        # 標準報酬月額なら上限（1,390,000 円）で頭打ちになるが、労災は年収がそのまま基礎になる。
+        assert calculate_workers_accident_insurance(self._rate(), 20_000_000) == 60_000
+
+    def test_月額ではなく年額で丸める(self) -> None:
+        # 他の 3 制度は月額で丸めて 12 倍するが、労災は年度単位で納めるため年額で丸める。
+        # 年額: 3,333,333 × 5.5/1000 = 18,333.33 → 18,333 円
+        # 月額で丸めていたら: round(277,777 × 5.5/1000) = round(1,527.77) = 1,528 → 18,336 円
+        assert calculate_workers_accident_insurance(self._rate("0.0055"), 3_333_333) == 18_333
+
+    def test_1995年の料率は2025年の2倍になる(self, system_data: SystemData) -> None:
+        # 6/1000（平成元年〜）→ 3/1000（平成21年〜）。事業主負担は半減している。
+        income = 5_000_000
+        old = calculate_workers_accident_insurance(system_data.for_year(1995).workers_accident, income)
+        new = calculate_workers_accident_insurance(system_data.for_year(2025).workers_accident, income)
+
+        assert (old, new) == (30_000, 15_000)
+
+
+class TestChildCareContribution:
+    """児童手当拠出金／子ども・子育て拠出金（事業主が全額負担）。"""
+
+    def test_厚生年金の標準報酬月額に料率を掛ける(self) -> None:
+        # 410,000 × 3.6/1000 = 1,476 円/月 → 17,712 円/年
+        rate = ChildCareContributionRate(year=2025, name="子ども・子育て拠出金", rate=Decimal("0.0036"), source=SOURCE)
+        assert calculate_child_care_contribution(rate, 410_000) == 17_712
+
+    def test_名称は2015年に変わるが計算は変わらない(self, system_data: SystemData) -> None:
+        old = system_data.for_year(2014).child_care_contribution
+        new = system_data.for_year(2015).child_care_contribution
+
+        assert (old.name, new.name) == ("児童手当拠出金", "子ども・子育て拠出金")
+        assert old.rate == new.rate == Decimal("0.0015")
+        assert calculate_child_care_contribution(old, 410_000) == calculate_child_care_contribution(new, 410_000)
+
+    def test_2003年の総報酬制導入で率が下がる(self, system_data: SystemData) -> None:
+        # 賦課対象に賞与が加わったぶん率を下げた（健康保険・厚生年金と同じ 2003 年の動き）。
+        assert system_data.for_year(2002).child_care_contribution.rate == Decimal("0.0011")
+        assert system_data.for_year(2003).child_care_contribution.rate == Decimal("0.0009")

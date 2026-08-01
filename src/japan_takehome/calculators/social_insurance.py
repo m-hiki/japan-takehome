@@ -1,7 +1,18 @@
 """社会保険料の計算（年度非依存の純粋関数）。
 
-健康保険・厚生年金は「標準報酬月額 × 保険料率 × 被保険者負担割合」、雇用保険は「賃金 × 労働者負担率」。
+健康保険・厚生年金は「標準報酬月額 × 保険料率 × 負担割合」、雇用保険は「賃金 × 料率」。
 制度パラメータはすべて引数で受け取り、`data/raw` の存在を知らない。
+
+## 被保険者負担と事業主負担
+
+健康保険・厚生年金は**労使合計の料率**と被保険者の負担割合を持つ。事業主負担は
+「労使合計 − 被保険者負担」で求める。負担割合から独立に計算すると、月ごとの丸めで
+両者の合計が労使合計と 1 円ずれうるため（`docs/assumptions.md`）。
+
+雇用保険は**労使で料率そのものが違う**（雇用保険二事業の分は事業主のみが負担する）ので、
+それぞれの料率をそのまま使う。差し引きでは求められない。
+
+労災保険と拠出金（児童手当拠出金／子ども・子育て拠出金）は事業主が全額を負担する。
 """
 
 from collections.abc import Sequence
@@ -9,10 +20,12 @@ from decimal import Decimal
 
 from japan_takehome.calculators.rounding import yen_half_up
 from japan_takehome.models.system import (
+    ChildCareContributionRate,
     EmploymentInsuranceRate,
     HealthInsuranceRate,
     PensionRate,
     RemunerationGrade,
+    WorkersAccidentRate,
 )
 
 MONTHS_PER_YEAR = 12
@@ -33,16 +46,43 @@ def find_standard_remuneration(grades: Sequence[RemunerationGrade], monthly_inco
     raise ValueError(f"報酬月額 {monthly_income:,} 円に対応する等級が見つからない")
 
 
+def _annual_premium(base: int, rate: Decimal) -> int:
+    """月額を丸めてから 12 か月分にする。年額を丸めるのではない点が結果に効く。"""
+    return yen_half_up(Decimal(base) * rate) * MONTHS_PER_YEAR
+
+
 def calculate_health_insurance(rate: HealthInsuranceRate, standard_remuneration: int) -> int:
     """健康保険料（被保険者負担・年額）。"""
-    monthly = yen_half_up(Decimal(standard_remuneration) * rate.total_rate * rate.employee_share)
-    return monthly * MONTHS_PER_YEAR
+    return _annual_premium(standard_remuneration, rate.total_rate * rate.employee_share)
+
+
+def calculate_health_insurance_total(rate: HealthInsuranceRate, standard_remuneration: int) -> int:
+    """健康保険料（労使合計・年額）。"""
+    return _annual_premium(standard_remuneration, rate.total_rate)
+
+
+def calculate_health_insurance_employer(rate: HealthInsuranceRate, standard_remuneration: int) -> int:
+    """健康保険料（事業主負担・年額）。"""
+    return calculate_health_insurance_total(rate, standard_remuneration) - calculate_health_insurance(
+        rate, standard_remuneration
+    )
 
 
 def calculate_pension_insurance(rate: PensionRate, standard_remuneration: int) -> int:
     """厚生年金保険料（被保険者負担・年額）。"""
-    monthly = yen_half_up(Decimal(standard_remuneration) * rate.total_rate * rate.employee_share)
-    return monthly * MONTHS_PER_YEAR
+    return _annual_premium(standard_remuneration, rate.total_rate * rate.employee_share)
+
+
+def calculate_pension_insurance_total(rate: PensionRate, standard_remuneration: int) -> int:
+    """厚生年金保険料（労使合計・年額）。"""
+    return _annual_premium(standard_remuneration, rate.total_rate)
+
+
+def calculate_pension_insurance_employer(rate: PensionRate, standard_remuneration: int) -> int:
+    """厚生年金保険料（事業主負担・年額）。"""
+    return calculate_pension_insurance_total(rate, standard_remuneration) - calculate_pension_insurance(
+        rate, standard_remuneration
+    )
 
 
 def calculate_employment_insurance(rate: EmploymentInsuranceRate, monthly_income: int) -> int:
@@ -50,5 +90,31 @@ def calculate_employment_insurance(rate: EmploymentInsuranceRate, monthly_income
 
     標準報酬月額ではなく実際の賃金に料率を掛ける点が健康保険・厚生年金と異なる。
     """
-    monthly = yen_half_up(Decimal(monthly_income) * rate.employee_rate)
-    return monthly * MONTHS_PER_YEAR
+    return _annual_premium(monthly_income, rate.employee_rate)
+
+
+def calculate_employment_insurance_employer(rate: EmploymentInsuranceRate, monthly_income: int) -> int:
+    """雇用保険料（事業主負担・年額）。
+
+    労働者負担との差が雇用保険二事業（雇用安定事業・能力開発事業）の分で、事業主のみが負担する。
+    折半ではないため労使合計から引く形では求められない。
+    """
+    return _annual_premium(monthly_income, rate.employer_rate)
+
+
+def calculate_workers_accident_insurance(rate: WorkersAccidentRate, annual_income: int) -> int:
+    """労災保険料（事業主が全額負担・年額）。
+
+    健康保険・厚生年金と違い**賃金総額**（本データセットでは年収）に料率を掛ける。
+    月ごとの天引きがなく年度単位で納める制度なので、月額で丸めず年額で丸める。
+    """
+    return yen_half_up(Decimal(annual_income) * rate.rate)
+
+
+def calculate_child_care_contribution(rate: ChildCareContributionRate, standard_remuneration: int) -> int:
+    """児童手当拠出金／子ども・子育て拠出金（事業主が全額負担・年額）。
+
+    厚生年金保険料と併せて徴収されるため、賦課標準は**厚生年金の標準報酬月額**。
+    月額で丸めてから 12 か月分にする点も厚生年金と同じ。
+    """
+    return _annual_premium(standard_remuneration, rate.rate)

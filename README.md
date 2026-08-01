@@ -30,8 +30,15 @@
   - `effective_burden_rate_trend.png` … 年収帯別の実効負担率の推移
   - `take_home_rate_trend.png` … 年収帯別の手取り率の推移
   - `burden_breakdown_by_income.png` … 最新年の年収帯別の負担内訳
+  - `labor_cost_breakdown.png` … 最新年の総人件費の行き先（手取り / 本人負担 / 事業主負担）
 
 ![実効負担率の推移](graphs/effective_burden_rate_trend.png)
+
+額面年収は会社が支払う総額の一部でしかない。事業主が負担する社会保険料（健康保険・厚生年金・
+雇用保険・労災保険・拠出金）まで含めると、2025 年・年収 500 万円で総人件費は 577 万円になり、
+**手取りはその 67.8%** になる。
+
+![総人件費の行き先](graphs/labor_cost_breakdown.png)
 
 ## 再現手順
 
