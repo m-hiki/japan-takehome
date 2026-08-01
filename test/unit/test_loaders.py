@@ -613,3 +613,30 @@ class TestYear2026:
         assert system_data.resident_tax_per_capita[2026].per_capita == 5_000
         assert [b.rate for b in system_data.resident_tax_brackets[2026]] == [Decimal("0.10")]
         assert [a.difference for a in system_data.resident_tax_adjustments[2026]] == [50_000]
+
+
+class TestResidentTaxExemption:
+    """住民税の非課税限度額（#11）。東京都特別区は 1 級地・単身で加算額なし。"""
+
+    def test_対象期間の全年が欠けなく収録されている(self, system_data: SystemData) -> None:
+        assert sorted(system_data.resident_tax_exemption) == EXPECTED_YEARS
+
+    def test_令和3年度分から35万円が45万円になる(self, system_data: SystemData) -> None:
+        # 給与所得控除の 10 万円引下げに伴う振替。年 N の行は年度 N+1 なので 2020 年から。
+        assert system_data.resident_tax_exemption[2019].total_income_limit == 350_000
+        assert system_data.resident_tax_exemption[2020].total_income_limit == 450_000
+
+    def test_合計所得ベースなので給与収入の非課税ラインは年で動く(self, system_data: SystemData) -> None:
+        # 限度額は合計所得金額で持つため、給与所得控除が変われば給与収入ベースのラインも動く。
+        # 給与収入ライン = 非課税限度額 + その年の給与所得控除の最低保障。
+        lines = {}
+        for year in (2019, 2020, 2025, 2026):
+            system = system_data.for_year(year)
+            limit = system.resident_tax_exemption.total_income_limit
+            # 限度額ちょうどになる給与収入を探す（1 万円刻みで十分）。
+            for income in range(900_000, 1_400_000, 10_000):
+                if income - calculate_salary_income_deduction(system.salary_deduction, income) > limit:
+                    lines[year] = income - 10_000
+                    break
+
+        assert lines == {2019: 1_000_000, 2020: 1_000_000, 2025: 1_100_000, 2026: 1_190_000}

@@ -25,6 +25,7 @@ from japan_takehome.models.system import (
     RemunerationTable,
     ResidentTaxAdjustment,
     ResidentTaxBracket,
+    ResidentTaxExemption,
     ResidentTaxPerCapita,
     SalaryDeductionBracket,
     SpecialIncomeTaxRate,
@@ -47,6 +48,7 @@ BASIC_DEDUCTION_FILE = "basic_deduction.csv"
 INCOME_TAX_FILE = "income_tax_brackets.csv"
 RESIDENT_TAX_BRACKET_FILE = "resident_tax_brackets.csv"
 RESIDENT_TAX_PER_CAPITA_FILE = "resident_tax_per_capita.csv"
+RESIDENT_TAX_EXEMPTION_FILE = "resident_tax_exemption.csv"
 RESIDENT_TAX_ADJUSTMENT_FILE = "resident_tax_adjustment.csv"
 SPECIAL_INCOME_TAX_FILE = "special_income_tax.csv"
 INCOME_TAX_REDUCTION_FILE = "income_tax_reduction.csv"
@@ -126,6 +128,7 @@ class SystemData(BaseModel):
     income_tax_brackets: dict[int, list[IncomeTaxBracket]]
     resident_tax_brackets: dict[int, list[ResidentTaxBracket]]
     resident_tax_per_capita: dict[int, ResidentTaxPerCapita]
+    resident_tax_exemption: dict[int, ResidentTaxExemption]
     resident_tax_adjustments: dict[int, list[ResidentTaxAdjustment]]
     special_income_tax: dict[int, SpecialIncomeTaxRate]
     income_tax_reduction: dict[int, TaxReduction]
@@ -221,6 +224,7 @@ class SystemData(BaseModel):
                 ("income_tax_brackets", self.income_tax_brackets),
                 ("resident_tax_brackets", self.resident_tax_brackets),
                 ("resident_tax_per_capita", self.resident_tax_per_capita),
+                ("resident_tax_exemption", self.resident_tax_exemption),
             )
             if year not in table
         ]
@@ -242,6 +246,7 @@ class SystemData(BaseModel):
             income_tax_brackets=tuple(self.income_tax_brackets[year]),
             resident_tax_brackets=tuple(self.resident_tax_brackets[year]),
             resident_tax_per_capita=self.resident_tax_per_capita[year],
+            resident_tax_exemption=self.resident_tax_exemption[year],
             resident_tax_adjustments=tuple(self.resident_tax_adjustments.get(year, ())),
             special_income_tax=self.special_income_tax.get(year),
             income_tax_reduction=self.income_tax_reduction.get(year),
@@ -268,6 +273,7 @@ def load_system_data(raw_dir: Path) -> SystemData:
         income_tax_brackets=_grouped_by_year(_load(raw_dir / INCOME_TAX_FILE, IncomeTaxBracket)),
         resident_tax_brackets=_grouped_by_year(_load(raw_dir / RESIDENT_TAX_BRACKET_FILE, ResidentTaxBracket)),
         resident_tax_per_capita=_by_year(_load(raw_dir / RESIDENT_TAX_PER_CAPITA_FILE, ResidentTaxPerCapita)),
+        resident_tax_exemption=_by_year(_load(raw_dir / RESIDENT_TAX_EXEMPTION_FILE, ResidentTaxExemption)),
         resident_tax_adjustments=_grouped_by_year(_load(raw_dir / RESIDENT_TAX_ADJUSTMENT_FILE, ResidentTaxAdjustment)),
         special_income_tax=_by_year(_load(raw_dir / SPECIAL_INCOME_TAX_FILE, SpecialIncomeTaxRate)),
         income_tax_reduction=_by_year(_load(raw_dir / INCOME_TAX_REDUCTION_FILE, TaxReduction)),

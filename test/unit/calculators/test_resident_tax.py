@@ -6,8 +6,14 @@ from japan_takehome.calculators.resident_tax import (
     calculate_adjustment_deduction,
     calculate_income_levy,
     calculate_resident_tax,
+    is_exempt,
 )
-from japan_takehome.models.system import ResidentTaxAdjustment, ResidentTaxBracket, ResidentTaxPerCapita
+from japan_takehome.models.system import (
+    ResidentTaxAdjustment,
+    ResidentTaxBracket,
+    ResidentTaxExemption,
+    ResidentTaxPerCapita,
+)
 
 SOURCE = "テスト用"
 
@@ -19,6 +25,11 @@ def _brackets() -> list[ResidentTaxBracket]:
 
 def _per_capita(amount: int = 5_000) -> ResidentTaxPerCapita:
     return ResidentTaxPerCapita(year=2025, per_capita=amount, source=SOURCE)
+
+
+def _exemption(limit: int = 450_000) -> ResidentTaxExemption:
+    """非課税限度額（1 級地・単身は 45 万円）。"""
+    return ResidentTaxExemption(year=2025, total_income_limit=limit, source=SOURCE)
 
 
 def _adjustments(*differences: int) -> list[ResidentTaxAdjustment]:
@@ -75,15 +86,46 @@ class TestAdjustmentDeduction:
         assert calculate_adjustment_deduction(_adjustments(), 2_408_000) == 0
 
 
+class TestExemption:
+    """非課税限度額（合計所得金額で判定する）。"""
+
+    def test_限度額以下なら非課税(self) -> None:
+        assert is_exempt(_exemption(), 450_000) is True
+        assert is_exempt(_exemption(), 449_999) is True
+
+    def test_限度額を超えたら課税(self) -> None:
+        # 「以下」なので 1 円超えた時点で課税に変わる。
+        assert is_exempt(_exemption(), 450_001) is False
+
+
 class TestResidentTax:
     def test_令和7年東京の手計算値と一致する(self) -> None:
         # 240,800 - 2,500 = 238,300（100 円未満切捨て）+ 均等割 5,000 = 243,300
-        assert calculate_resident_tax(_brackets(), _per_capita(), _adjustments(50_000), 2_408_000) == 243_300
+        assert (
+            calculate_resident_tax(_brackets(), _per_capita(), _adjustments(50_000), _exemption(), 3_560_000, 2_408_000)
+            == 243_300
+        )
 
     def test_平成19年は均等割が4000円(self) -> None:
         # 253,800 - 2,500 = 251,300 + 4,000 = 255,300
-        assert calculate_resident_tax(_brackets(), _per_capita(4_000), _adjustments(50_000), 2_538_000) == 255_300
+        assert (
+            calculate_resident_tax(
+                _brackets(), _per_capita(4_000), _adjustments(50_000), _exemption(350_000), 3_700_000, 2_538_000
+            )
+            == 255_300
+        )
 
-    def test_所得割が0なら均等割も課さない(self) -> None:
-        # 非課税限度額を実装しないための簡略化（docs/assumptions.md）。均等割 5,000 円は加算されない。
-        assert calculate_resident_tax(_brackets(), _per_capita(5_000), _adjustments(50_000), 0) == 0
+    def test_合計所得が限度額以下なら全額非課税(self) -> None:
+        # 課税所得が正でも、合計所得金額が限度額以下なら均等割も所得割も課さない。
+        assert (
+            calculate_resident_tax(_brackets(), _per_capita(), _adjustments(50_000), _exemption(), 450_000, 2_408_000)
+            == 0
+        )
+
+    def test_所得割が0でも均等割は課される(self) -> None:
+        # 「均等割のみ課税」の帯。合計所得が限度額を超えていれば、所得控除で課税所得が
+        # 0 になっても均等割 5,000 円が残る。給与収入 110 万円あたりから始まる。
+        assert (
+            calculate_resident_tax(_brackets(), _per_capita(5_000), _adjustments(50_000), _exemption(), 550_000, 0)
+            == 5_000
+        )
