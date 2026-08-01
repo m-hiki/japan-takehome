@@ -48,6 +48,23 @@ class EmploymentInsuranceRate(YearRecord):
     employer_rate: Decimal = Field(gt=0, description="事業主負担の保険料率（失業等給付分 + 雇用保険二事業分）")
 
 
+class ChildCareSupportLevy(YearRecord):
+    """子ども・子育て支援金の率（2026 年 4 月〜）。
+
+    少子化対策の財源として**医療保険料に上乗せ**して徴収される。**労使折半**なので
+    本人負担が発生し、手取りが減る。賦課標準は**健康保険の標準報酬月額**
+    （協会けんぽの保険料額表で健康保険と同じ 58,000 円の等級から掲載されている）。
+
+    名前の似た `ChildCareContributionRate`（児童手当拠出金／子ども・子育て拠出金）とは別制度で、
+    あちらは事業主が全額を負担し、厚生年金の標準報酬月額に掛かる。混同しないよう表を分ける。
+
+    2026 年度 0.23% から段階的に引き上げられる予定（Issue #26）。
+    """
+
+    total_rate: Decimal = Field(gt=0, description="労使合計の支援金率")
+    employee_share: Decimal = Field(gt=0, le=1, description="被保険者の負担割合（労使折半なら 0.5）")
+
+
 class WorkersAccidentRate(YearRecord):
     """労災保険料率。**事業主が全額を負担する**ため被保険者負担割合を持たない。
 
@@ -240,6 +257,7 @@ class YearSystem(BaseModel):
     employment_insurance: EmploymentInsuranceRate
     workers_accident: WorkersAccidentRate
     child_care_contribution: ChildCareContributionRate
+    child_care_support: ChildCareSupportLevy | None = None
     health_grades: tuple[RemunerationGrade, ...]
     pension_grades: tuple[RemunerationGrade, ...]
     salary_deduction: tuple[SalaryDeductionBracket, ...]

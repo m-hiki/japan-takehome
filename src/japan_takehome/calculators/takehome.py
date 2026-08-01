@@ -14,6 +14,8 @@ from japan_takehome.calculators.resident_tax import calculate_resident_tax
 from japan_takehome.calculators.social_insurance import (
     MONTHS_PER_YEAR,
     calculate_child_care_contribution,
+    calculate_child_care_support,
+    calculate_child_care_support_employer,
     calculate_employment_insurance,
     calculate_employment_insurance_employer,
     calculate_health_insurance,
@@ -43,7 +45,12 @@ def calculate_burden(system: YearSystem, annual_income: int) -> BurdenRow:
     health = calculate_health_insurance(system.health_insurance, standard_health)
     pension = calculate_pension_insurance(system.pension, standard_pension)
     employment = calculate_employment_insurance(system.employment_insurance, monthly_income)
-    social_insurance_total = health + pension + employment
+    # 子ども・子育て支援金は医療保険料への上乗せなので健康保険の標準報酬月額に掛かる。
+    # 2026 年 4 月開始で、それ以前の年は行がない。
+    support = (
+        calculate_child_care_support(system.child_care_support, standard_health) if system.child_care_support else 0
+    )
+    social_insurance_total = health + pension + employment + support
 
     # 事業主負担。本人の手取りには影響しないが「会社が支払う総額」を出すために計算する。
     # 労災保険と拠出金は事業主が全額を負担するため、本人負担側に対応する項目がない。
@@ -52,7 +59,19 @@ def calculate_burden(system: YearSystem, annual_income: int) -> BurdenRow:
     employer_employment = calculate_employment_insurance_employer(system.employment_insurance, monthly_income)
     employer_accident = calculate_workers_accident_insurance(system.workers_accident, annual_income)
     employer_child_care = calculate_child_care_contribution(system.child_care_contribution, standard_pension)
-    employer_total = employer_health + employer_pension + employer_employment + employer_accident + employer_child_care
+    employer_support = (
+        calculate_child_care_support_employer(system.child_care_support, standard_health)
+        if system.child_care_support
+        else 0
+    )
+    employer_total = (
+        employer_health
+        + employer_pension
+        + employer_employment
+        + employer_accident
+        + employer_child_care
+        + employer_support
+    )
     total_labor_cost = annual_income + employer_total
 
     salary_deduction = calculate_salary_income_deduction(system.salary_deduction, annual_income)
@@ -93,6 +112,7 @@ def calculate_burden(system: YearSystem, annual_income: int) -> BurdenRow:
         health_insurance=health,
         pension_insurance=pension,
         employment_insurance=employment,
+        child_care_support=support,
         income_tax=income_tax,
         resident_tax=resident_tax,
         social_insurance_total=social_insurance_total,
@@ -106,6 +126,7 @@ def calculate_burden(system: YearSystem, annual_income: int) -> BurdenRow:
         employer_employment_insurance=employer_employment,
         employer_workers_accident=employer_accident,
         employer_child_care_contribution=employer_child_care,
+        employer_child_care_support=employer_support,
         employer_total=employer_total,
         total_labor_cost=total_labor_cost,
         take_home_rate_of_labor_cost=round(take_home / total_labor_cost, _RATE_DIGITS),

@@ -5,6 +5,7 @@ from japan_takehome.models.result import BurdenRow
 from japan_takehome.models.system import (
     BasicDeductionBracket,
     ChildCareContributionRate,
+    ChildCareSupportLevy,
     EmploymentInsuranceRate,
     HealthInsuranceRate,
     IncomeTaxBracket,
@@ -28,6 +29,7 @@ __all__ = [
     "TARGET_YEARS",
     "BasicDeductionBracket",
     "ChildCareContributionRate",
+    "ChildCareSupportLevy",
     "BurdenRow",
     "Conditions",
     "EmploymentInsuranceRate",
