@@ -150,6 +150,7 @@ def test_平成19年_年収500万円(self, system_data: SystemData) -> None:
 - [ ] `docs/changelog-system.md` … 該当する改正を書き、«収録データへの反映状況» に行を足す
 - [ ] `README.md` … «収録状況» の年の記載を更新
 - [ ] `models/conditions.py` … `TARGET_YEARS` を延ばす（テストの `EXPECTED_YEARS` はここから導く）
+- [ ] `pyproject.toml` … `version` を上げる（収録範囲が変わるのでリリース対象。[`docs/versioning.md`](./versioning.md)）
 
 ### 6. 検証して成果物を再生成する
 
