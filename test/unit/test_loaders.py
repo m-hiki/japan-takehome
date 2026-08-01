@@ -45,6 +45,23 @@ class TestLoadSystemData:
         with pytest.raises(ValueError, match="1994 年の制度データが未収録"):
             system_data.for_year(1994)
 
+    def test_必須テーブルが1つ欠けてもValueErrorになる(self, system_data: SystemData) -> None:
+        # `for_year` が直接添字参照するテーブルは、すべて未収録チェックの対象でなければ
+        # KeyError で落ちてエラーメッセージが揃わない。
+        for field in (
+            "health_insurance",
+            "pension",
+            "employment_insurance",
+            "workers_accident",
+            "child_care_contribution",
+            "resident_tax_per_capita",
+        ):
+            table = getattr(system_data, field)
+            broken = system_data.model_copy(update={field: {y: v for y, v in table.items() if y != 2020}})
+
+            with pytest.raises(ValueError, match="2020 年の制度データが未収録"):
+                broken.for_year(2020)
+
     def test_すべての制度データに出典がある(self, system_data: SystemData) -> None:
         # 任意テーブル（special_income_tax / *_tax_reduction）も対象に含める。
         # 行があるなら出典は必須で、「任意」なのは行の有無だけ。

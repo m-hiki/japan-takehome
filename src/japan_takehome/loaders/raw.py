@@ -211,6 +211,8 @@ class SystemData(BaseModel):
                 ("health_insurance_rate", self.health_insurance),
                 ("pension_rate", self.pension),
                 ("employment_insurance_rate", self.employment_insurance),
+                ("workers_accident_rate", self.workers_accident),
+                ("child_care_contribution_rate", self.child_care_contribution),
                 ("salary_income_deduction", self.salary_deduction),
                 ("basic_deduction", self.basic_deduction),
                 ("income_tax_brackets", self.income_tax_brackets),
