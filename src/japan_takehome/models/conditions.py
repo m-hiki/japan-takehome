@@ -35,8 +35,8 @@ DEFAULT_CONDITIONS: Final = Conditions()
 （Issue #12）。事務職を含む「その他の各種事業」を採る理由は `docs/assumptions.md` に記す。
 """
 
-TARGET_YEARS: Final[tuple[int, ...]] = tuple(range(1995, 2026))
-"""対象期間（1995〜2025 年）。制度データが未収録の年は生成時にスキップされる。"""
+TARGET_YEARS: Final[tuple[int, ...]] = tuple(range(1995, 2027))
+"""対象期間（1995〜2026 年）。制度データが未収録の年は生成時にスキップされる。"""
 
 TARGET_INCOMES: Final[tuple[int, ...]] = (
     2_000_000,

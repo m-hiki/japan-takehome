@@ -161,10 +161,21 @@ class TestEmployerBurden:
                     + row.employer_employment_insurance
                     + row.employer_workers_accident
                     + row.employer_child_care_contribution
+                    + row.employer_child_care_support
                 )
 
                 assert parts == row.employer_total, f"{year} 年・年収 {income:,} 円の内訳が合計と合わない"
                 assert row.total_labor_cost == income + row.employer_total
+
+    def test_社会保険合計は内訳の和と一致する(self, system_data: SystemData) -> None:
+        # 子ども・子育て支援金（2026 年〜）を足し忘れると総負担額がずれる。
+        for year in system_data.available_years:
+            system = system_data.for_year(year)
+            for income in (2_000_000, 5_000_000, 20_000_000):
+                row = calculate_burden(system, income)
+                parts = row.health_insurance + row.pension_insurance + row.employment_insurance + row.child_care_support
+
+                assert parts == row.social_insurance_total, f"{year} 年・年収 {income:,} 円の内訳が合計と合わない"
 
     def test_総人件費に対する手取り率は年収に対する手取り率より低い(self, system_data: SystemData) -> None:
         # 分母が大きくなるぶん必ず下がる。事業主負担が 0 の年はないので等号にはならない。

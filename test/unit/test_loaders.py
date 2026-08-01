@@ -12,11 +12,14 @@ from japan_takehome.calculators.income_tax import (
 )
 from japan_takehome.calculators.resident_tax import calculate_income_levy
 from japan_takehome.loaders.raw import SystemData, load_system_data
-from japan_takehome.models.conditions import DEFAULT_CONDITIONS
+from japan_takehome.models.conditions import DEFAULT_CONDITIONS, TARGET_YEARS
 from japan_takehome.models.system import TaxReduction
 
-EXPECTED_YEARS = list(range(1995, 2026))
-"""現在 `data/raw` に収録済みの年。#4〜#9 の投入で対象期間の全年が揃った。"""
+EXPECTED_YEARS = list(TARGET_YEARS)
+"""現在 `data/raw` に収録済みの年。対象期間（`TARGET_YEARS`）と一致していることを検査する。
+
+年を追加するときは `TARGET_YEARS` を延ばすだけでよく、このファイルを直す必要はない。
+"""
 
 
 class TestLoadSystemData:
@@ -114,10 +117,10 @@ class TestLoadSystemData:
 class TestEmploymentInsurance:
     """雇用保険は対象期間の全年を収録済み（#4）。他の制度より先行している。"""
 
-    def test_1995年から2025年まで欠けなく収録されている(self, system_data: SystemData) -> None:
+    def test_対象期間の全年が欠けなく収録されている(self, system_data: SystemData) -> None:
         years = sorted(system_data.employment_insurance)
 
-        assert years == list(range(1995, 2026))
+        assert years == EXPECTED_YEARS
 
     def test_事業主負担は労働者負担に雇用保険二事業分を上乗せした率になる(self, system_data: SystemData) -> None:
         # 一般の事業の雇用保険二事業の料率（事業主のみ負担）は 3/1000 か 3.5/1000 のいずれか。
@@ -136,10 +139,10 @@ class TestEmploymentInsurance:
 class TestHealthInsurance:
     """健康保険も対象期間の全年を収録済み（#6）。"""
 
-    def test_1995年から2025年まで欠けなく収録されている(self, system_data: SystemData) -> None:
+    def test_対象期間の全年が欠けなく収録されている(self, system_data: SystemData) -> None:
         years = sorted(system_data.health_insurance)
 
-        assert years == list(range(1995, 2026))
+        assert years == EXPECTED_YEARS
 
     def test_政管健保の時代は全国一律の2水準しかない(self, system_data: SystemData) -> None:
         # 都道府県単位保険料率は平成21年9月分から。それ以前は全国一律で 8.2% と 8.5% のみ。
@@ -180,10 +183,10 @@ class TestHealthInsurance:
 class TestPension:
     """厚生年金も対象期間の全年を収録済み（#5）。"""
 
-    def test_1995年から2025年まで欠けなく収録されている(self, system_data: SystemData) -> None:
+    def test_対象期間の全年が欠けなく収録されている(self, system_data: SystemData) -> None:
         years = sorted(system_data.pension)
 
-        assert years == list(range(1995, 2026))
+        assert years == EXPECTED_YEARS
 
     def test_2005年から2017年は毎年0354パーセントずつ引き上げられる(self, system_data: SystemData) -> None:
         # 平成16年10月から毎年9月に 3.54/1000 ずつ引き上げる仕組み。基準日が 4 月 1 日なので
@@ -211,8 +214,8 @@ class TestPension:
 class TestIncomeTax:
     """所得税の速算表と復興特別所得税は対象期間の全年を収録済み（#8）。"""
 
-    def test_1995年から2025年まで欠けなく収録されている(self, system_data: SystemData) -> None:
-        assert sorted(system_data.income_tax_brackets) == list(range(1995, 2026))
+    def test_対象期間の全年が欠けなく収録されている(self, system_data: SystemData) -> None:
+        assert sorted(system_data.income_tax_brackets) == EXPECTED_YEARS
 
     def test_段階数は5から4を経て6そして7になる(self, system_data: SystemData) -> None:
         # 財務省「所得税の税率構造の推移」の刻み数と一致すること。
@@ -246,8 +249,8 @@ class TestIncomeTax:
             # 控除額の転記を 1 円でも誤れば差が出るので、厳密な等号で固定する。
             assert after == before, f"{year} 年の {bracket.upper_bound:,} 円で不連続（{before:,} → {after:,}）"
 
-    def test_復興特別所得税は2013年から2025年まで税率2_1パーセント(self, system_data: SystemData) -> None:
-        assert sorted(system_data.special_income_tax) == list(range(2013, 2026))
+    def test_復興特別所得税は2013年以降すべて税率2_1パーセント(self, system_data: SystemData) -> None:
+        assert sorted(system_data.special_income_tax) == [y for y in EXPECTED_YEARS if y >= 2013]
         assert {r.rate for r in system_data.special_income_tax.values()} == {Decimal("0.021")}
 
     def test_復興特別所得税は2012年以前にない(self, system_data: SystemData) -> None:
@@ -260,9 +263,9 @@ class TestResidentTax:
     年 N の行は「年 N の所得に課される住民税」＝ 年度 N+1 の制度（`docs/assumptions.md`）。
     """
 
-    def test_1995年から2025年まで欠けなく収録されている(self, system_data: SystemData) -> None:
-        assert sorted(system_data.resident_tax_brackets) == list(range(1995, 2026))
-        assert sorted(system_data.resident_tax_per_capita) == list(range(1995, 2026))
+    def test_対象期間の全年が欠けなく収録されている(self, system_data: SystemData) -> None:
+        assert sorted(system_data.resident_tax_brackets) == EXPECTED_YEARS
+        assert sorted(system_data.resident_tax_per_capita) == EXPECTED_YEARS
 
     def test_最高税率は15から13を経て一律10になる(self, system_data: SystemData) -> None:
         def top_rate(year: int) -> Decimal:
@@ -280,7 +283,7 @@ class TestResidentTax:
     def test_税源移譲後は単一区分になる(self, system_data: SystemData) -> None:
         for year in range(1995, 2006):
             assert len(system_data.resident_tax_brackets[year]) == 3
-        for year in range(2006, 2026):
+        for year in (y for y in EXPECTED_YEARS if y >= 2006):
             assert len(system_data.resident_tax_brackets[year]) == 1
 
     @pytest.mark.parametrize("year", [1995, 1998, 2006, 2025])
@@ -296,7 +299,7 @@ class TestResidentTax:
         # 調整控除は平成19年度分から＝2006 年の所得から。
         assert 2005 not in system_data.resident_tax_adjustments
         assert [a.difference for a in system_data.resident_tax_adjustments[2006]] == [50_000]
-        assert sorted(system_data.resident_tax_adjustments) == list(range(2006, 2026))
+        assert sorted(system_data.resident_tax_adjustments) == [y for y in EXPECTED_YEARS if y >= 2006]
 
     def test_均等割は復興財源の上乗せで5000円になる(self, system_data: SystemData) -> None:
         # 平成26年度分から＝2013 年の所得から。令和6年度以降は森林環境税で同額が続く。
@@ -373,21 +376,49 @@ class TestRemunerationGrades:
                 assert grades[-1].upper_bound is None
 
 
+STATUTORY_STEPS = frozenset({(2026, 2_192_999), (2026, 2_195_999), (2026, 2_199_999)})
+"""給与所得控除の速算表のうち、**法律自体が不連続**な区分の境目（年, 上限）。
+
+令和 8・9 年分は租税特別措置法の特例で給与収入 219.1 万〜220 万円の給与所得の金額が
+145.1 / 145.3 / 145.6 万円に固定される（国税庁「令和 8 年 4 月 源泉所得税の改正のあらまし」）。
+控除額はこの境目で 2,000 円前後さかのぼるが、転記ミスではなく法律どおり。
+"""
+
+
 class TestSalaryDeduction:
     """給与所得控除は対象期間の全年を収録済み（#8）。"""
 
-    def test_1995年から2025年まで欠けなく収録されている(self, system_data: SystemData) -> None:
-        assert sorted(system_data.salary_deduction) == list(range(1995, 2026))
+    def test_対象期間の全年が欠けなく収録されている(self, system_data: SystemData) -> None:
+        assert sorted(system_data.salary_deduction) == EXPECTED_YEARS
 
     def test_速算表は区分の境目で連続する(self, system_data: SystemData) -> None:
         # 速算表の加算額は境目で控除額が連続することから導いた値なので、ここが妥当性の担保になる。
+        # 法律自体が不連続な箇所だけは除く（下の定数）。
         for year, brackets in sorted(system_data.salary_deduction.items()):
             for bracket in brackets:
-                if bracket.upper_bound is None:
+                if bracket.upper_bound is None or (year, bracket.upper_bound) in STATUTORY_STEPS:
                     continue
                 before = calculate_salary_income_deduction(brackets, bracket.upper_bound)
                 after = calculate_salary_income_deduction(brackets, bracket.upper_bound + 1)
                 assert after == before, f"{year} 年の {bracket.upper_bound:,} 円で不連続"
+
+    def test_令和8年分の階段特例は法律どおり不連続になる(self, system_data: SystemData) -> None:
+        # 除外した箇所が「たまたま連続していない」のではなく、法律の値と一致していることを確かめる。
+        # 国税庁「令和8年4月 源泉所得税の改正のあらまし」の給与所得の金額の表。
+        brackets = system_data.salary_deduction[2026]
+        expected = {
+            2_191_000: 1_451_000,  # 219万1,000円以上219万3,000円未満
+            2_193_000: 1_453_000,  # 219万3,000円以上219万6,000円未満
+            2_196_000: 1_456_000,  # 219万6,000円以上220万円未満
+            2_199_999: 1_456_000,
+        }
+        for income, salary_income in expected.items():
+            deduction = calculate_salary_income_deduction(brackets, income)
+
+            assert income - deduction == salary_income, f"給与収入 {income:,} 円の給与所得が合わない"
+
+        # 220 万円以上は通常の速算表に戻る（30% + 8 万円）。
+        assert calculate_salary_income_deduction(brackets, 2_200_000) == 740_000
 
     def test_1995年から2012年までは同じ速算表(self, system_data: SystemData) -> None:
         # 平成7年度改正から平成24年分まで改正がない。18 年分を同じ表で埋めている。
@@ -420,8 +451,8 @@ class TestSalaryDeduction:
 class TestBasicDeduction:
     """基礎控除は対象期間の全年を収録済み（#7・#8 の共有ファイル）。"""
 
-    def test_1995年から2025年まで欠けなく収録されている(self, system_data: SystemData) -> None:
-        assert sorted(system_data.basic_deduction) == list(range(1995, 2026))
+    def test_対象期間の全年が欠けなく収録されている(self, system_data: SystemData) -> None:
+        assert sorted(system_data.basic_deduction) == EXPECTED_YEARS
 
     def test_2019年までは所得制限なしの38万円と33万円(self, system_data: SystemData) -> None:
         for year in range(1995, 2020):
@@ -502,8 +533,8 @@ class TestTaxReduction:
 class TestWorkersAccident:
     """労災保険は対象期間の全年を収録済み（#12）。事業主が全額を負担する。"""
 
-    def test_1995年から2025年まで欠けなく収録されている(self, system_data: SystemData) -> None:
-        assert sorted(system_data.workers_accident) == list(range(1995, 2026))
+    def test_対象期間の全年が欠けなく収録されている(self, system_data: SystemData) -> None:
+        assert sorted(system_data.workers_accident) == EXPECTED_YEARS
 
     def test_収録している業種は固定条件と一致する(self, system_data: SystemData) -> None:
         # 料率は year で一意に引いており business_type では引かない。だからこそ、収録データの業種が
@@ -526,3 +557,59 @@ class TestWorkersAccident:
 
     def test_2009年以降は3パーミルで据え置かれている(self, system_data: SystemData) -> None:
         assert {system_data.workers_accident[y].rate for y in range(2009, 2026)} == {Decimal("0.003")}
+
+
+class TestChildCareSupportLevy:
+    """子ども・子育て支援金は 2026 年 4 月に始まる（#10）。
+
+    名前の似た拠出金（事業主が全額負担・厚生年金の標準報酬月額）とは別制度で、
+    こちらは**労使折半なので本人負担が発生する**。
+    """
+
+    def test_2026年から始まり2025年以前には行がない(self, system_data: SystemData) -> None:
+        assert sorted(system_data.child_care_support) == [y for y in EXPECTED_YEARS if y >= 2026]
+
+    def test_2026年度は0_23パーセントの労使折半(self, system_data: SystemData) -> None:
+        levy = system_data.child_care_support[2026]
+
+        assert (levy.total_rate, levy.employee_share) == (Decimal("0.0023"), Decimal("0.5"))
+
+    def test_拠出金とは別の制度として持つ(self, system_data: SystemData) -> None:
+        # 賦課標準（支援金＝健康保険 / 拠出金＝厚生年金）も負担割合（折半 / 事業主全額）も違う。
+        assert system_data.child_care_support[2026].total_rate != system_data.child_care_contribution[2026].rate
+
+    def test_支援金がない年は制度データにも現れない(self, system_data: SystemData) -> None:
+        assert system_data.for_year(2025).child_care_support is None
+        assert system_data.for_year(2026).child_care_support is not None
+
+
+class TestYear2026:
+    """令和8年度税制改正（#10）。課税最低限が 178 万円へ引き上げられる。"""
+
+    def test_給与所得控除の最低保障は74万円(self, system_data: SystemData) -> None:
+        # 2025 年分は最低保障 65 万円が給与収入 190 万円まで、2026 年分は 74 万円が 219.1 万円まで効く。
+        assert calculate_salary_income_deduction(system_data.salary_deduction[2025], 1_800_000) == 650_000
+        assert calculate_salary_income_deduction(system_data.salary_deduction[2026], 1_800_000) == 740_000
+        # 2025 年分は 190 万円を超えると速算表（30% + 8 万円）に移るが、2026 年分は 74 万円が続く。
+        assert calculate_salary_income_deduction(system_data.salary_deduction[2025], 2_000_000) == 680_000
+        assert calculate_salary_income_deduction(system_data.salary_deduction[2026], 2_000_000) == 740_000
+
+    def test_基礎控除は所得税だけ引き上げられ住民税は据置き(self, system_data: SystemData) -> None:
+        rows = system_data.basic_deduction[2026]
+        top = find_basic_deduction(rows, 1_000_000)
+
+        assert top.income_tax == 1_040_000  # 95 万円 → 104 万円
+        assert top.resident_tax == 430_000  # 据置き（大綱の地方税に基礎控除の引上げなし）
+
+    def test_課税最低限は178万円になる(self, system_data: SystemData) -> None:
+        # 給与所得控除 74 万円 + 基礎控除 104 万円 = 178 万円。
+        brackets = system_data.salary_deduction[2026]
+        deduction = calculate_salary_income_deduction(brackets, 1_780_000)
+        basic = find_basic_deduction(system_data.basic_deduction[2026], 1_780_000 - deduction)
+
+        assert deduction + basic.income_tax == 1_780_000
+
+    def test_住民税は令和9年度分で改正がない(self, system_data: SystemData) -> None:
+        assert system_data.resident_tax_per_capita[2026].per_capita == 5_000
+        assert [b.rate for b in system_data.resident_tax_brackets[2026]] == [Decimal("0.10")]
+        assert [a.difference for a in system_data.resident_tax_adjustments[2026]] == [50_000]
