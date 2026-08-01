@@ -13,9 +13,14 @@ from japan_takehome.calculators.income_tax import (
 from japan_takehome.calculators.resident_tax import calculate_resident_tax
 from japan_takehome.calculators.social_insurance import (
     MONTHS_PER_YEAR,
+    calculate_child_care_contribution,
     calculate_employment_insurance,
+    calculate_employment_insurance_employer,
     calculate_health_insurance,
+    calculate_health_insurance_employer,
     calculate_pension_insurance,
+    calculate_pension_insurance_employer,
+    calculate_workers_accident_insurance,
     find_standard_remuneration,
 )
 from japan_takehome.models.result import BurdenRow
@@ -39,6 +44,16 @@ def calculate_burden(system: YearSystem, annual_income: int) -> BurdenRow:
     pension = calculate_pension_insurance(system.pension, standard_pension)
     employment = calculate_employment_insurance(system.employment_insurance, monthly_income)
     social_insurance_total = health + pension + employment
+
+    # 事業主負担。本人の手取りには影響しないが「会社が支払う総額」を出すために計算する。
+    # 労災保険と拠出金は事業主が全額を負担するため、本人負担側に対応する項目がない。
+    employer_health = calculate_health_insurance_employer(system.health_insurance, standard_health)
+    employer_pension = calculate_pension_insurance_employer(system.pension, standard_pension)
+    employer_employment = calculate_employment_insurance_employer(system.employment_insurance, monthly_income)
+    employer_accident = calculate_workers_accident_insurance(system.workers_accident, annual_income)
+    employer_child_care = calculate_child_care_contribution(system.child_care_contribution, standard_pension)
+    employer_total = employer_health + employer_pension + employer_employment + employer_accident + employer_child_care
+    total_labor_cost = annual_income + employer_total
 
     salary_deduction = calculate_salary_income_deduction(system.salary_deduction, annual_income)
 
@@ -86,6 +101,14 @@ def calculate_burden(system: YearSystem, annual_income: int) -> BurdenRow:
         take_home=take_home,
         effective_burden_rate=round(total_burden / annual_income, _RATE_DIGITS),
         take_home_rate=round(take_home / annual_income, _RATE_DIGITS),
+        employer_health_insurance=employer_health,
+        employer_pension_insurance=employer_pension,
+        employer_employment_insurance=employer_employment,
+        employer_workers_accident=employer_accident,
+        employer_child_care_contribution=employer_child_care,
+        employer_total=employer_total,
+        total_labor_cost=total_labor_cost,
+        take_home_rate_of_labor_cost=round(take_home / total_labor_cost, _RATE_DIGITS),
         standard_remuneration_health=standard_health,
         standard_remuneration_pension=standard_pension,
         salary_income_deduction=salary_deduction,

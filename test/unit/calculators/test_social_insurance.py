@@ -6,6 +6,7 @@ import pytest
 
 from japan_takehome.calculators.social_insurance import (
     MONTHS_PER_YEAR,
+    calculate_child_care_contribution,
     calculate_employment_insurance,
     calculate_employment_insurance_employer,
     calculate_health_insurance,
@@ -20,6 +21,7 @@ from japan_takehome.calculators.social_insurance import (
 from japan_takehome.loaders.raw import SystemData
 from japan_takehome.models.conditions import TARGET_INCOMES
 from japan_takehome.models.system import (
+    ChildCareContributionRate,
     EmploymentInsuranceRate,
     HealthInsuranceRate,
     PensionRate,
@@ -90,9 +92,9 @@ class TestPremiums:
 
 
 class TestEmployerPremiums:
-    """事業主負担（Issue #12）。
+    """労使で分担する 3 制度の事業主負担（Issue #12）。
 
-    労災保険と子ども・子育て拠出金は料率が未収録のためここには現れない。
+    事業主が全額を負担する労災保険と拠出金は別クラスで扱う。
     """
 
     def _health(self) -> HealthInsuranceRate:
@@ -229,3 +231,25 @@ class TestWorkersAccidentPremium:
         new = calculate_workers_accident_insurance(system_data.for_year(2025).workers_accident, income)
 
         assert (old, new) == (30_000, 15_000)
+
+
+class TestChildCareContribution:
+    """児童手当拠出金／子ども・子育て拠出金（事業主が全額負担）。"""
+
+    def test_厚生年金の標準報酬月額に料率を掛ける(self) -> None:
+        # 410,000 × 3.6/1000 = 1,476 円/月 → 17,712 円/年
+        rate = ChildCareContributionRate(year=2025, name="子ども・子育て拠出金", rate=Decimal("0.0036"), source=SOURCE)
+        assert calculate_child_care_contribution(rate, 410_000) == 17_712
+
+    def test_名称は2015年に変わるが計算は変わらない(self, system_data: SystemData) -> None:
+        old = system_data.for_year(2014).child_care_contribution
+        new = system_data.for_year(2015).child_care_contribution
+
+        assert (old.name, new.name) == ("児童手当拠出金", "子ども・子育て拠出金")
+        assert old.rate == new.rate == Decimal("0.0015")
+        assert calculate_child_care_contribution(old, 410_000) == calculate_child_care_contribution(new, 410_000)
+
+    def test_2003年の総報酬制導入で率が下がる(self, system_data: SystemData) -> None:
+        # 賦課対象に賞与が加わったぶん率を下げた（健康保険・厚生年金と同じ 2003 年の動き）。
+        assert system_data.for_year(2002).child_care_contribution.rate == Decimal("0.0011")
+        assert system_data.for_year(2003).child_care_contribution.rate == Decimal("0.0009")

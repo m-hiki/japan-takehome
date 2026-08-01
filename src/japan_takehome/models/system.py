@@ -63,6 +63,22 @@ class WorkersAccidentRate(YearRecord):
     rate: Decimal = Field(gt=0, description="労災保険率（事業主が全額負担）")
 
 
+class ChildCareContributionRate(YearRecord):
+    """児童手当拠出金（〜2014 年）／子ども・子育て拠出金（2015 年〜）の料率。
+
+    **事業主が全額を負担する**ため被保険者負担割合を持たない。厚生年金保険料と併せて徴収されるが
+    年金ではなく、児童手当・保育などの財源になる。子どもがいない被用者の分も事業主が納める。
+
+    2015 年 4 月に根拠法が児童手当法から子ども・子育て支援法へ移り名称が変わった。制度としては
+    連続しているため 1 つの表で持ち、どちらの名称かは `name` に記録する。
+
+    賦課標準は標準報酬月額（と標準賞与額。本データセットは賞与なしのため月額のみ）。
+    """
+
+    name: str = Field(min_length=1, description="制度の名称（児童手当拠出金 / 子ども・子育て拠出金）")
+    rate: Decimal = Field(gt=0, description="拠出金率（事業主が全額負担）")
+
+
 class RemunerationBoundary(_Record):
     """標準報酬月額 1 つ分の区切り（`remuneration_grades.csv` の 1 行）。
 
@@ -221,6 +237,7 @@ class YearSystem(BaseModel):
     pension: PensionRate
     employment_insurance: EmploymentInsuranceRate
     workers_accident: WorkersAccidentRate
+    child_care_contribution: ChildCareContributionRate
     health_grades: tuple[RemunerationGrade, ...]
     pension_grades: tuple[RemunerationGrade, ...]
     salary_deduction: tuple[SalaryDeductionBracket, ...]

@@ -131,3 +131,57 @@ class TestReductionEffect:
             system = system_data.for_year(year)
             assert system.income_tax_reduction is None
             assert system.resident_tax_reduction is None
+
+
+class TestEmployerBurden:
+    """事業主負担と総人件費（Issue #12）。
+
+    本人の手取りには影響しないため、既存の列が動かないことも確かめる。
+    """
+
+    def test_令和7年_年収500万円の内訳(self, system_data: SystemData) -> None:
+        row = calculate_burden(system_data.for_year(2025), 5_000_000)
+
+        assert row.employer_health_insurance == 243_780  # 労使合計 487,572 - 本人 243,792
+        assert row.employer_pension_insurance == 450_180
+        assert row.employer_employment_insurance == 45_000  # 416,666 × 9/1000 × 12
+        assert row.employer_workers_accident == 15_000  # 5,000,000 × 3/1000
+        assert row.employer_child_care_contribution == 17_712  # 410,000 × 3.6/1000 × 12
+        assert row.employer_total == 771_672
+        assert row.total_labor_cost == 5_771_672
+
+    def test_総人件費は年収と事業主負担の合計(self, system_data: SystemData) -> None:
+        for year in system_data.available_years:
+            system = system_data.for_year(year)
+            for income in (2_000_000, 5_000_000, 20_000_000):
+                row = calculate_burden(system, income)
+                parts = (
+                    row.employer_health_insurance
+                    + row.employer_pension_insurance
+                    + row.employer_employment_insurance
+                    + row.employer_workers_accident
+                    + row.employer_child_care_contribution
+                )
+
+                assert parts == row.employer_total, f"{year} 年・年収 {income:,} 円の内訳が合計と合わない"
+                assert row.total_labor_cost == income + row.employer_total
+
+    def test_総人件費に対する手取り率は年収に対する手取り率より低い(self, system_data: SystemData) -> None:
+        # 分母が大きくなるぶん必ず下がる。事業主負担が 0 の年はないので等号にはならない。
+        for year in system_data.available_years:
+            row = calculate_burden(system_data.for_year(year), 5_000_000)
+
+            assert row.take_home_rate_of_labor_cost < row.take_home_rate, f"{year} 年で逆転している"
+
+    def test_事業主負担は本人の手取りに影響しない(self, system_data: SystemData) -> None:
+        # 労災保険料率を 10 倍にしても手取りは変わらないこと（社会保険料控除にも入らない）。
+        system = system_data.for_year(2025)
+        inflated = system.model_copy(
+            update={
+                "workers_accident": system.workers_accident.model_copy(
+                    update={"rate": system.workers_accident.rate * 10}
+                )
+            }
+        )
+
+        assert calculate_burden(inflated, 5_000_000).take_home == calculate_burden(system, 5_000_000).take_home

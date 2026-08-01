@@ -28,6 +28,14 @@ CSV / parquet の列順もそこでのフィールド定義順に一致する。
 | `take_home` | 手取り額 | 年収 − 総負担額 |
 | `effective_burden_rate` | 実効負担率 | 総負担額 ÷ 年収 |
 | `take_home_rate` | 手取り率 | 手取り額 ÷ 年収 |
+| `employer_health_insurance` | 健康保険料（事業主負担） | 労使合計 − 被保険者負担 |
+| `employer_pension_insurance` | 厚生年金保険料（事業主負担） | 同上 |
+| `employer_employment_insurance` | 雇用保険料（事業主負担） | 月収 × 事業主負担率（折半ではない） |
+| `employer_workers_accident` | 労災保険料 | 年収 × 労災保険率（事業主が全額負担） |
+| `employer_child_care_contribution` | 児童手当拠出金／子ども・子育て拠出金 | 厚生年金の標準報酬月額 × 拠出金率（事業主が全額負担） |
+| `employer_total` | 事業主負担の合計 | 上記 5 つの合計 |
+| `total_labor_cost` | 総人件費 | 年収 + 事業主負担合計（会社が支払う総額） |
+| `take_home_rate_of_labor_cost` | 総人件費に対する手取り率 | 手取り額 ÷ 総人件費 |
 
 ## 検算用の中間値
 
@@ -82,3 +90,5 @@ CSV / parquet の列順もそこでのフィールド定義順に一致する。
 | Income tax | 所得税 |
 | Resident tax | 住民税 |
 | Annual income / ¥5M | 年収 / 500 万円 |
+| Where total labor cost goes | 総人件費の行き先 |
+| Take-home / Employee burden / Employer burden | 手取り / 本人負担 / 事業主負担 |

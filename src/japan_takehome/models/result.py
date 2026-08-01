@@ -1,6 +1,7 @@
 """生成データセット 1 行分のモデル。
 
-Issue #1 の「Generated Dataset」で要求された 14 列に加え、検算に必要な中間値を末尾に持つ。
+Issue #1 の「Generated Dataset」で要求された 14 列に、事業主負担（Issue #12）と
+検算に必要な中間値を足している。
 列を追加するときはこのモデルにフィールドを足すだけでよい（CSV / parquet の列順はここが唯一の定義）。
 和名との対応は `docs/dataset-columns.md` を参照。
 """
@@ -28,6 +29,18 @@ class BurdenRow(BaseModel):
     take_home: int = Field(description="手取り額")
     effective_burden_rate: float = Field(description="実効負担率（総負担額 / 年収）")
     take_home_rate: float = Field(description="手取り率（手取り額 / 年収）")
+
+    # --- 事業主負担と総人件費（Issue #12）---
+    employer_health_insurance: int = Field(description="健康保険料（事業主負担・年額）")
+    employer_pension_insurance: int = Field(description="厚生年金保険料（事業主負担・年額）")
+    employer_employment_insurance: int = Field(description="雇用保険料（事業主負担・年額）")
+    employer_workers_accident: int = Field(description="労災保険料（事業主が全額負担・年額）")
+    employer_child_care_contribution: int = Field(
+        description="児童手当拠出金／子ども・子育て拠出金（事業主が全額負担・年額）"
+    )
+    employer_total: int = Field(description="事業主負担の合計")
+    total_labor_cost: int = Field(description="総人件費（年収 + 事業主負担合計 = 会社が支払う総額）")
+    take_home_rate_of_labor_cost: float = Field(description="総人件費に対する手取りの比率")
 
     # --- 検算用の中間値 ---
     standard_remuneration_health: int = Field(description="健康保険の標準報酬月額")

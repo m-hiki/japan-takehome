@@ -12,8 +12,7 @@
 雇用保険は**労使で料率そのものが違う**（雇用保険二事業の分は事業主のみが負担する）ので、
 それぞれの料率をそのまま使う。差し引きでは求められない。
 
-労災保険も事業主が全額を負担する。児童手当拠出金（〜2015 年 3 月）／子ども・子育て拠出金
-（2015 年 4 月〜）は料率が未収録のため関数がない（Issue #12）。
+労災保険と拠出金（児童手当拠出金／子ども・子育て拠出金）は事業主が全額を負担する。
 """
 
 from collections.abc import Sequence
@@ -21,6 +20,7 @@ from decimal import Decimal
 
 from japan_takehome.calculators.rounding import yen_half_up
 from japan_takehome.models.system import (
+    ChildCareContributionRate,
     EmploymentInsuranceRate,
     HealthInsuranceRate,
     PensionRate,
@@ -109,3 +109,12 @@ def calculate_workers_accident_insurance(rate: WorkersAccidentRate, annual_incom
     月ごとの天引きがなく年度単位で納める制度なので、月額で丸めず年額で丸める。
     """
     return yen_half_up(Decimal(annual_income) * rate.rate)
+
+
+def calculate_child_care_contribution(rate: ChildCareContributionRate, standard_remuneration: int) -> int:
+    """児童手当拠出金／子ども・子育て拠出金（事業主が全額負担・年額）。
+
+    厚生年金保険料と併せて徴収されるため、賦課標準は**厚生年金の標準報酬月額**。
+    月額で丸めてから 12 か月分にする点も厚生年金と同じ。
+    """
+    return _annual_premium(standard_remuneration, rate.rate)

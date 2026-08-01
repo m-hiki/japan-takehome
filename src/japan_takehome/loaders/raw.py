@@ -14,6 +14,7 @@ from pydantic import BaseModel, ValidationError
 
 from japan_takehome.models.system import (
     BasicDeductionBracket,
+    ChildCareContributionRate,
     EmploymentInsuranceRate,
     HealthInsuranceRate,
     IncomeTaxBracket,
@@ -36,6 +37,7 @@ HEALTH_INSURANCE_FILE = "health_insurance_rate.csv"
 PENSION_FILE = "pension_rate.csv"
 EMPLOYMENT_INSURANCE_FILE = "employment_insurance_rate.csv"
 WORKERS_ACCIDENT_FILE = "workers_accident_rate.csv"
+CHILD_CARE_CONTRIBUTION_FILE = "child_care_contribution_rate.csv"
 REMUNERATION_GRADE_FILE = "remuneration_grades.csv"
 REMUNERATION_TABLE_FILES = {"health": "remuneration_tables_health.csv", "pension": "remuneration_tables_pension.csv"}
 SALARY_DEDUCTION_FILE = "salary_income_deduction.csv"
@@ -113,6 +115,7 @@ class SystemData(BaseModel):
     pension: dict[int, PensionRate]
     employment_insurance: dict[int, EmploymentInsuranceRate]
     workers_accident: dict[int, WorkersAccidentRate]
+    child_care_contribution: dict[int, ChildCareContributionRate]
     remuneration_boundaries: list[RemunerationBoundary]
     remuneration_tables: dict[str, list[RemunerationTable]]
     salary_deduction: dict[int, list[SalaryDeductionBracket]]
@@ -133,6 +136,7 @@ class SystemData(BaseModel):
             set(self.pension),
             set(self.employment_insurance),
             set(self.workers_accident),
+            set(self.child_care_contribution),
             set(self.salary_deduction),
             set(self.basic_deduction),
             set(self.income_tax_brackets),
@@ -224,6 +228,7 @@ class SystemData(BaseModel):
             pension=self.pension[year],
             employment_insurance=self.employment_insurance[year],
             workers_accident=self.workers_accident[year],
+            child_care_contribution=self.child_care_contribution[year],
             health_grades=self._grades("health", year),
             pension_grades=self._grades("pension", year),
             salary_deduction=tuple(self.salary_deduction[year]),
@@ -245,6 +250,7 @@ def load_system_data(raw_dir: Path) -> SystemData:
         pension=_by_year(_load(raw_dir / PENSION_FILE, PensionRate)),
         employment_insurance=_by_year(_load(raw_dir / EMPLOYMENT_INSURANCE_FILE, EmploymentInsuranceRate)),
         workers_accident=_by_year(_load(raw_dir / WORKERS_ACCIDENT_FILE, WorkersAccidentRate)),
+        child_care_contribution=_by_year(_load(raw_dir / CHILD_CARE_CONTRIBUTION_FILE, ChildCareContributionRate)),
         remuneration_boundaries=_load(raw_dir / REMUNERATION_GRADE_FILE, RemunerationBoundary),
         remuneration_tables={
             scheme: _load(raw_dir / filename, RemunerationTable)

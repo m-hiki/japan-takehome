@@ -52,6 +52,7 @@ WARNING 制度データが未収録のためスキップした年: 27 件（1995
 | `pension_rate.csv` | 1 | 厚生年金保険料率 |
 | `employment_insurance_rate.csv` | 1 | 雇用保険料率（労働者負担） |
 | `workers_accident_rate.csv` | 1 | 労災保険料率（事業主が全額負担・「その他の各種事業」） |
+| `child_care_contribution_rate.csv` | 1 | 児童手当拠出金／子ども・子育て拠出金の料率（事業主が全額負担） |
 | `salary_income_deduction.csv` | 複数 | 給与所得控除の速算表 |
 | `basic_deduction.csv` | 複数 | 基礎控除（合計所得金額で区切る） |
 | `income_tax_brackets.csv` | 複数 | 所得税の速算表 |
