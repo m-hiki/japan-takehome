@@ -12,6 +12,7 @@ from japan_takehome.calculators.income_tax import (
 )
 from japan_takehome.calculators.resident_tax import calculate_income_levy
 from japan_takehome.loaders.raw import SystemData, load_system_data
+from japan_takehome.models.conditions import DEFAULT_CONDITIONS
 from japan_takehome.models.system import TaxReduction
 
 EXPECTED_YEARS = list(range(1995, 2026))
@@ -504,9 +505,10 @@ class TestWorkersAccident:
     def test_1995年から2025年まで欠けなく収録されている(self, system_data: SystemData) -> None:
         assert sorted(system_data.workers_accident) == list(range(1995, 2026))
 
-    def test_収録しているのはその他の各種事業だけ(self, system_data: SystemData) -> None:
-        # 業種を増やすなら year だけでは引けなくなるので、そのときはローダの持ち方から変える。
-        assert {r.business_type for r in system_data.workers_accident.values()} == {"その他の各種事業"}
+    def test_収録している業種は固定条件と一致する(self, system_data: SystemData) -> None:
+        # 料率は year で一意に引いており business_type では引かない。だからこそ、収録データの業種が
+        # 固定条件とずれていないことをここで担保する。業種を増やすならローダの持ち方から変える。
+        assert {r.business_type for r in system_data.workers_accident.values()} == {DEFAULT_CONDITIONS.business_type}
 
     def test_改定は4月1日でデータ上の年とそのまま対応する(self, system_data: SystemData) -> None:
         # 労災保険率の改定はいずれも 4 月 1 日施行で、基準日（その年の 4 月 1 日）と一致する。
