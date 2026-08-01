@@ -1,0 +1,51 @@
+# Release: `v*` タグを打つと make ci を通したうえで Release を作る。
+#   - 検証を通らない状態でリリースが出ないようにするのが目的。
+#   - バージョンの規約は docs/versioning.md を参照。
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Sync dependencies
+        run: make sync
+
+      # タグを打った時点のツリーが検証を通ることを確かめる。
+      # data/generated が古いままリリースされるのを防ぐ。
+      - name: Run CI checks
+        run: make ci
+
+      # pyproject.toml の version とタグがずれているとリリースの意味が失われる。
+      - name: Verify tag matches pyproject version
+        run: |
+          version=$(grep -m1 '^version = ' pyproject.toml | sed 's/version = "\(.*\)"/\1/')
+          tag="${GITHUB_REF_NAME#v}"
+          if [ "$version" != "$tag" ]; then
+            echo "❌ pyproject.toml の version ($version) とタグ ($tag) が一致しない"
+            exit 1
+          fi
+          echo "✅ version = $version"
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes \
+            data/generated/burden_table.csv \
+            data/generated/burden_table.parquet
