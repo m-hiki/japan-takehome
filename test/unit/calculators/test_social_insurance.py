@@ -7,6 +7,9 @@ import pytest
 from japan_takehome.calculators.social_insurance import (
     MONTHS_PER_YEAR,
     calculate_child_care_contribution,
+    calculate_child_care_support,
+    calculate_child_care_support_employer,
+    calculate_child_care_support_total,
     calculate_employment_insurance,
     calculate_employment_insurance_employer,
     calculate_health_insurance,
@@ -22,6 +25,7 @@ from japan_takehome.loaders.raw import SystemData
 from japan_takehome.models.conditions import TARGET_INCOMES
 from japan_takehome.models.system import (
     ChildCareContributionRate,
+    ChildCareSupportLevy,
     EmploymentInsuranceRate,
     HealthInsuranceRate,
     PensionRate,
@@ -253,3 +257,61 @@ class TestChildCareContribution:
         # 賦課対象に賞与が加わったぶん率を下げた（健康保険・厚生年金と同じ 2003 年の動き）。
         assert system_data.for_year(2002).child_care_contribution.rate == Decimal("0.0011")
         assert system_data.for_year(2003).child_care_contribution.rate == Decimal("0.0009")
+
+
+class TestChildCareSupportLevy:
+    """子ども・子育て支援金（2026 年〜・労使折半）。
+
+    賦課標準は**健康保険**の標準報酬月額。事業主が全額を負担する拠出金とは別制度。
+    """
+
+    def _rate(self, total: str = "0.0023", share: str = "0.5") -> ChildCareSupportLevy:
+        return ChildCareSupportLevy(year=2026, total_rate=Decimal(total), employee_share=Decimal(share), source=SOURCE)
+
+    def test_令和8年度の手計算値と一致する(self) -> None:
+        # 410,000 × 0.23% ÷ 2 = 471.5 → 472 円/月 → 5,664 円/年
+        rate = self._rate()
+
+        assert calculate_child_care_support_total(rate, 410_000) == 11_316  # 943 円/月
+        assert calculate_child_care_support(rate, 410_000) == 5_664
+        assert calculate_child_care_support_employer(rate, 410_000) == 5_652
+
+    def test_端数が出る標準報酬月額でも本人と事業主の合計が労使合計と一致する(self) -> None:
+        # 折半額に 50 銭が出る等級（例: 410,000 × 0.23% = 943 円 → 折半 471.5）を含めて確かめる。
+        rate = self._rate()
+        for standard in (58_000, 88_000, 220_000, 410_000, 650_000, 1_390_000):
+            total = calculate_child_care_support_total(rate, standard)
+            employee = calculate_child_care_support(rate, standard)
+            employer = calculate_child_care_support_employer(rate, standard)
+
+            assert employee + employer == total, f"標準報酬月額 {standard:,} 円でずれる"
+
+    def test_月額で丸めてから12倍する(self) -> None:
+        # 年額で丸めると 58,000 × 0.23% × 12 = 1,600.8 → 1,601 円だが、
+        # 月額 133.4 → 133 円を 12 倍して 1,596 円になる。
+        assert calculate_child_care_support_total(self._rate(), 58_000) == 1_596
+
+    def test_健康保険の標準報酬月額に掛かる(self, system_data: SystemData) -> None:
+        # 厚生年金の下限は 88,000 円だが、支援金は健康保険と同じ 58,000 円の等級から掛かる。
+        system = system_data.for_year(2026)
+        assert system.child_care_support is not None
+        health_standard = find_standard_remuneration(system.health_grades, 60_000)
+        pension_standard = find_standard_remuneration(system.pension_grades, 60_000)
+
+        assert health_standard == 58_000
+        assert pension_standard == 88_000
+        # 58,000 × 0.23% ÷ 2 = 66.7 → 67 円/月 → 804 円/年（保険料額表の折半額 66.7 円に対応）
+        assert calculate_child_care_support(system.child_care_support, health_standard) == 804
+
+    def test_全年全年収で合計一致が成り立つ(self, system_data: SystemData) -> None:
+        for year in system_data.available_years:
+            system = system_data.for_year(year)
+            if system.child_care_support is None:
+                continue
+            for income in TARGET_INCOMES:
+                standard = find_standard_remuneration(system.health_grades, income // MONTHS_PER_YEAR)
+                total = calculate_child_care_support_total(system.child_care_support, standard)
+                employee = calculate_child_care_support(system.child_care_support, standard)
+                employer = calculate_child_care_support_employer(system.child_care_support, standard)
+
+                assert employee + employer == total, f"{year} 年・年収 {income:,} 円でずれる"
