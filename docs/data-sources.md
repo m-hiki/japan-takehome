@@ -13,6 +13,8 @@
 | 全国健康保険協会（協会けんぽ） | 都道府県毎の保険料額表 | <https://www.kyoukaikenpo.or.jp/g7/cat330/sb3150/> | 健康保険料率（東京都）、健康保険の標準報酬月額等級表 | 2026-07-27 |
 | 全国健康保険協会 | 協会けんぽ東京支部 | <https://www.kyoukaikenpo.or.jp/shibu/tokyo/> | 健康保険料率（東京都） | 2026-07-28 |
 | 全国健康保険協会 | 平成 22 年度保険料額表（平成 22 年 3 月分から）東京 | <https://www.kyoukaikenpo.or.jp/assets/20100209-182814.pdf> | 2010 年の健康保険料率（全等級から逆算） | 2026-07-28 |
+| 全国健康保険協会 | 都道府県毎の保険料率（平成 24〜令和 8 年度の各年度ページ） | <https://www.kyoukaikenpo.or.jp/g3/cat330/sb3130/> | 2011〜2026 年の 47 都道府県の健康保険料率 | 2026-08-02 |
+| 全国健康保険協会 | 平成 22 年度都道府県別保険料額表 | <https://www.kyoukaikenpo.or.jp/about/business/insurance_rate/premium_prefectures/h22/index.html> | 2010 年の 47 都道府県の健康保険料率（第 1 等級の全額 ÷ 58,000 で逆算） | 2026-08-02 |
 | 厚生労働省 | 健康保険法等の一部を改正する法律の施行について（平成 18 年 6 月 21 日庁保発第 621001 号） | <https://www.mhlw.go.jp/web/t_doc?dataId=00tb4331&dataType=1&pageNo=1> | 2007 年 3 月以前の健康保険の標準報酬月額等級表（39 等級） | 2026-07-28 |
 | 全国健康保険協会大阪支部 | 協会けんぽ（旧政府管掌健康保険）財政の推移（令和 7 年 10 月 14 日 評議会資料 1-2 別紙 1） | <https://www.kyoukaikenpo.or.jp/shibu/osaka/assets/1014-04.pdf> | 政管健保時代の保険料率の改定月、健康保険の標準報酬の下限引上げ時期 | 2026-07-28 |
 | 日本年金機構 | 厚生年金保険料率と標準報酬月額等級の変遷表（案内ページ） | <https://www.nenkin.go.jp/service/kounen/hokenryo/ryogaku/20140710.html> | 下記 2 つの PDF の入口 | 2026-07-28 |

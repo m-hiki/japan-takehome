@@ -61,7 +61,9 @@ class TestLoadSystemData:
             "resident_tax_per_capita",
         ):
             table = getattr(system_data, field)
-            broken = system_data.model_copy(update={field: {y: v for y, v in table.items() if y != 2020}})
+            # health_insurance だけキーが (年, 都道府県) のタプルなので、年で潰す。
+            kept = {k: v for k, v in table.items() if (k[0] if isinstance(k, tuple) else k) != 2020}
+            broken = system_data.model_copy(update={field: kept})
 
             with pytest.raises(ValueError, match="2020 年の制度データが未収録"):
                 broken.for_year(2020)
@@ -140,19 +142,17 @@ class TestHealthInsurance:
     """健康保険も対象期間の全年を収録済み（#6）。"""
 
     def test_対象期間の全年が欠けなく収録されている(self, system_data: SystemData) -> None:
-        years = sorted(system_data.health_insurance)
-
-        assert years == EXPECTED_YEARS
+        assert sorted({year for year, _ in system_data.health_insurance}) == EXPECTED_YEARS
 
     def test_政管健保の時代は全国一律の2水準しかない(self, system_data: SystemData) -> None:
         # 都道府県単位保険料率は平成21年9月分から。それ以前は全国一律で 8.2% と 8.5% のみ。
-        rates = {rate.total_rate for year, rate in system_data.health_insurance.items() if year <= 2009}
+        rates = {rate.total_rate for (year, _), rate in system_data.health_insurance.items() if year <= 2009}
 
         assert rates == {Decimal("0.082"), Decimal("0.085")}
 
     def test_協会けんぽへの移行で料率が跳ね上がる(self, system_data: SystemData) -> None:
-        assert system_data.health_insurance[2009].total_rate == Decimal("0.082")
-        assert system_data.health_insurance[2010].total_rate == Decimal("0.0932")
+        assert system_data.health_insurance_for(2009, "東京都").total_rate == Decimal("0.082")
+        assert system_data.health_insurance_for(2010, "東京都").total_rate == Decimal("0.0932")
 
     def test_全年で労使折半になっている(self, system_data: SystemData) -> None:
         for rate in system_data.health_insurance.values():
@@ -161,8 +161,34 @@ class TestHealthInsurance:
     def test_総報酬制の導入で2003年に月額の料率が下がる(self, system_data: SystemData) -> None:
         # 賞与にも保険料がかかるようになった分、月額の料率は 8.5% → 8.2% へ。
         # 賞与を含めた実質では引上げだが、本データセットは賞与なしを前提とするため下がる。
-        assert system_data.health_insurance[2002].total_rate == Decimal("0.085")
-        assert system_data.health_insurance[2003].total_rate == Decimal("0.082")
+        assert system_data.health_insurance_for(2002, "東京都").total_rate == Decimal("0.085")
+        assert system_data.health_insurance_for(2003, "東京都").total_rate == Decimal("0.082")
+
+    def test_都道府県単位保険料率は2010年から47都道府県ぶんある(self, system_data: SystemData) -> None:
+        # 平成21年9月分から都道府県単位保険料率。基準日が4月1日なので2009年はまだ全国一律。
+        by_year: dict[int, set[str]] = {}
+        for year, prefecture in system_data.health_insurance:
+            by_year.setdefault(year, set()).add(prefecture)
+
+        assert all(by_year[year] == {"全国"} for year in range(1995, 2010))
+        assert all(len(by_year[year]) == 47 for year in range(2010, 2027))
+
+    def test_全国一律の年はどの都道府県を指定しても同じ行に落ちる(self, system_data: SystemData) -> None:
+        nationwide = system_data.health_insurance_for(2005, "全国")
+
+        assert system_data.health_insurance_for(2005, "東京都") is nationwide
+        assert system_data.health_insurance_for(2005, "佐賀県") is nationwide
+
+    def test_都道府県で料率が違う(self, system_data: SystemData) -> None:
+        # 2026年度は新潟が最低・佐賀が最高。全国一律だった頃との差がここで出る。
+        assert system_data.health_insurance_for(2026, "新潟県").total_rate == Decimal("0.0921")
+        assert system_data.health_insurance_for(2026, "東京都").total_rate == Decimal("0.0985")
+        assert system_data.health_insurance_for(2026, "佐賀県").total_rate == Decimal("0.1055")
+
+    def test_収録にない都道府県はValueErrorになる(self, system_data: SystemData) -> None:
+        # 2010年以降はフォールバック先の「全国」も無いので、綴り違いは黙って通さない。
+        with pytest.raises(ValueError, match="2026 年・東京 の健康保険料率が未収録"):
+            system_data.health_insurance_for(2026, "東京")
 
     def test_等級表は下限の引上げを経て上下に拡大していく(self, system_data: SystemData) -> None:
         # 1995〜2000: 92,000〜980,000（40）→ 2001〜2006: 98,000〜980,000（39）

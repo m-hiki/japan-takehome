@@ -37,6 +37,9 @@ from japan_takehome.models.system import (
 )
 
 HEALTH_INSURANCE_FILE = "health_insurance_rate.csv"
+
+NATIONWIDE = "全国"
+"""都道府県単位保険料率が始まる前（〜2009 年）の `prefecture` の値。"""
 PENSION_FILE = "pension_rate.csv"
 EMPLOYMENT_INSURANCE_FILE = "employment_insurance_rate.csv"
 WORKERS_ACCIDENT_FILE = "workers_accident_rate.csv"
@@ -117,7 +120,7 @@ def _grouped_by_year[ModelT: YearRecord](records: list[ModelT]) -> dict[int, lis
 class SystemData(BaseModel):
     """`data/raw` 全体。年を指定して `YearSystem` を切り出す。"""
 
-    health_insurance: dict[int, HealthInsuranceRate]
+    health_insurance: dict[tuple[int, str], HealthInsuranceRate]
     pension: dict[int, PensionRate]
     employment_insurance: dict[int, EmploymentInsuranceRate]
     workers_accident: dict[int, WorkersAccidentRate]
@@ -141,7 +144,7 @@ class SystemData(BaseModel):
     def available_years(self) -> list[int]:
         """すべての必須テーブルが揃っている年（昇順）。"""
         required: tuple[set[int], ...] = (
-            set(self.health_insurance),
+            {year for year, _ in self.health_insurance},
             set(self.pension),
             set(self.employment_insurance),
             set(self.workers_accident),
@@ -212,12 +215,27 @@ class SystemData(BaseModel):
         """対象年に適用される標準報酬月額表を等級の並びとして返す。"""
         return self.expand(self.table_for(scheme, year))
 
-    def for_year(self, year: int) -> YearSystem:
-        """1 年分の制度パラメータを組み立てる。"""
+    def health_insurance_for(self, year: int, prefecture: str) -> HealthInsuranceRate:
+        """健康保険料率を引く。都道府県別の行が無ければ全国一律の行へ落とす。
+
+        都道府県単位保険料率は平成 21 年 9 月分からで、それ以前は「全国」の行しかない。
+        """
+        rate = self.health_insurance.get((year, prefecture)) or self.health_insurance.get((year, NATIONWIDE))
+        if rate is None:
+            raise ValueError(f"{year} 年・{prefecture} の健康保険料率が未収録")
+        return rate
+
+    def for_year(self, year: int, prefecture: str = "東京都") -> YearSystem:
+        """1 年分の制度パラメータを組み立てる。
+
+        `prefecture` は健康保険料率の選択にだけ効く（他の制度は全国一律）。既定は Issue #1 の
+        固定条件に合わせて東京都。
+        """
+        if not any(y == year for y, _ in self.health_insurance):
+            raise ValueError(f"{year} 年の制度データが未収録: health_insurance_rate")
         missing = [
             name
             for name, table in (
-                ("health_insurance_rate", self.health_insurance),
                 ("pension_rate", self.pension),
                 ("employment_insurance_rate", self.employment_insurance),
                 ("workers_accident_rate", self.workers_accident),
@@ -236,7 +254,7 @@ class SystemData(BaseModel):
 
         return YearSystem(
             year=year,
-            health_insurance=self.health_insurance[year],
+            health_insurance=self.health_insurance_for(year, prefecture),
             pension=self.pension[year],
             employment_insurance=self.employment_insurance[year],
             workers_accident=self.workers_accident[year],
@@ -261,7 +279,9 @@ class SystemData(BaseModel):
 def load_system_data(raw_dir: Path) -> SystemData:
     """`data/raw` 配下の CSV をまとめて読み込む。"""
     return SystemData(
-        health_insurance=_by_year(_load(raw_dir / HEALTH_INSURANCE_FILE, HealthInsuranceRate)),
+        health_insurance={
+            (r.year, r.prefecture): r for r in _load(raw_dir / HEALTH_INSURANCE_FILE, HealthInsuranceRate)
+        },
         pension=_by_year(_load(raw_dir / PENSION_FILE, PensionRate)),
         employment_insurance=_by_year(_load(raw_dir / EMPLOYMENT_INSURANCE_FILE, EmploymentInsuranceRate)),
         workers_accident=_by_year(_load(raw_dir / WORKERS_ACCIDENT_FILE, WorkersAccidentRate)),

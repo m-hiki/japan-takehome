@@ -12,7 +12,7 @@ import pandas as pd
 from japan_takehome.calculators.takehome import calculate_burden
 from japan_takehome.configs.log import logger
 from japan_takehome.loaders.raw import SystemData, load_system_data
-from japan_takehome.models.conditions import TARGET_INCOMES, TARGET_YEARS
+from japan_takehome.models.conditions import DEFAULT_CONDITIONS, TARGET_INCOMES, TARGET_YEARS, Conditions
 from japan_takehome.models.result import BurdenRow
 
 COLUMNS: tuple[str, ...] = tuple(BurdenRow.model_fields)
@@ -41,8 +41,12 @@ def format_year_ranges(years: Sequence[int]) -> str:
     return ", ".join(str(first) if first == last else f"{first}-{last}" for first, last in ranges)
 
 
-def build_rows(system_data: SystemData) -> list[BurdenRow]:
-    """制度データが揃っている年について、全年収帯の計算結果を返す。"""
+def build_rows(system_data: SystemData, conditions: Conditions = DEFAULT_CONDITIONS) -> list[BurdenRow]:
+    """制度データが揃っている年について、全年収帯の計算結果を返す。
+
+    `conditions` は既定で Issue #1 の固定条件。都道府県は健康保険料率の選択に、
+    年齢は介護保険料の有無に効く。
+    """
     years = [year for year in TARGET_YEARS if year in system_data.available_years]
     if not years:
         raise ValueError("計算可能な年の制度データがない")
@@ -53,8 +57,8 @@ def build_rows(system_data: SystemData) -> list[BurdenRow]:
 
     rows: list[BurdenRow] = []
     for year in years:
-        system = system_data.for_year(year)
-        rows.extend(calculate_burden(system, income) for income in TARGET_INCOMES)
+        system = system_data.for_year(year, conditions.prefecture)
+        rows.extend(calculate_burden(system, income, conditions) for income in TARGET_INCOMES)
     return rows
 
 

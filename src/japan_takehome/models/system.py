@@ -24,8 +24,17 @@ class YearRecord(_Record):
 
 
 class HealthInsuranceRate(YearRecord):
-    """健康保険料率（協会けんぽ 東京都、介護保険第 2 号被保険者に該当しない場合）。"""
+    """健康保険料率（協会けんぽ）。
 
+    **都道府県単位保険料率は平成 21 年 9 月分から。**それ以前は政府管掌健康保険で全国一律
+    だったため、1995〜2009 年は `prefecture` が `"全国"` の行が 1 つだけある。2010 年以降は
+    47 都道府県の行がある（基準日が 4 月 1 日なので、2009 年は 9 月改定の前にあたり全国一律）。
+
+    引くときは `(年, 都道府県)` を探し、無ければ `(年, "全国")` にフォールバックする
+    （`SystemData.health_insurance_for`）。
+    """
+
+    prefecture: str = Field(min_length=1, description="都道府県名。全国一律の期間は「全国」")
     total_rate: Decimal = Field(gt=0, description="労使合計の保険料率")
     employee_share: Decimal = Field(gt=0, le=1, description="被保険者の負担割合（労使折半なら 0.5）")
 
