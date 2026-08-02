@@ -13,6 +13,7 @@
 それぞれの料率をそのまま使う。差し引きでは求められない。
 
 労災保険と拠出金（児童手当拠出金／子ども・子育て拠出金）は事業主が全額を負担する。
+介護保険（40〜64 歳）と子ども・子育て支援金は労使折半で、本人負担が発生する。
 """
 
 from collections.abc import Sequence
@@ -24,6 +25,7 @@ from japan_takehome.models.system import (
     ChildCareSupportLevy,
     EmploymentInsuranceRate,
     HealthInsuranceRate,
+    LongTermCareRate,
     PensionRate,
     RemunerationGrade,
     WorkersAccidentRate,
@@ -138,5 +140,25 @@ def calculate_child_care_support_total(rate: ChildCareSupportLevy, standard_remu
 def calculate_child_care_support_employer(rate: ChildCareSupportLevy, standard_remuneration: int) -> int:
     """子ども・子育て支援金（事業主負担・年額）。健康保険と同じく差し引きで求める。"""
     return calculate_child_care_support_total(rate, standard_remuneration) - calculate_child_care_support(
+        rate, standard_remuneration
+    )
+
+
+def calculate_long_term_care(rate: LongTermCareRate, standard_remuneration: int) -> int:
+    """介護保険料（被保険者負担・年額）。
+
+    健康保険料に上乗せして徴収されるため、賦課標準は**健康保険の標準報酬月額**。
+    """
+    return _annual_premium(standard_remuneration, rate.total_rate * rate.employee_share)
+
+
+def calculate_long_term_care_total(rate: LongTermCareRate, standard_remuneration: int) -> int:
+    """介護保険料（労使合計・年額）。"""
+    return _annual_premium(standard_remuneration, rate.total_rate)
+
+
+def calculate_long_term_care_employer(rate: LongTermCareRate, standard_remuneration: int) -> int:
+    """介護保険料（事業主負担・年額）。健康保険と同じく差し引きで求める。"""
+    return calculate_long_term_care_total(rate, standard_remuneration) - calculate_long_term_care(
         rate, standard_remuneration
     )

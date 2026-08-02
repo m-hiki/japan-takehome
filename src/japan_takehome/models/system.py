@@ -48,6 +48,20 @@ class EmploymentInsuranceRate(YearRecord):
     employer_rate: Decimal = Field(gt=0, description="事業主負担の保険料率（失業等給付分 + 雇用保険二事業分）")
 
 
+class LongTermCareRate(YearRecord):
+    """介護保険料率（第 2 号被保険者・40〜64 歳）。全国一律で都道府県による差はない。
+
+    **健康保険料に上乗せ**して徴収される。賦課標準は健康保険の標準報酬月額で、**労使折半**。
+
+    介護保険制度の創設は平成 12 年（2000 年）4 月なので、**1995〜1999 年には行がない**。
+    行がない年は 40 歳以上でも介護保険料が発生しない。2000 年以降のすべての収録年に行が
+    あることは `test_loaders.py` で検査している（年を足したときの入れ忘れを防ぐ）。
+    """
+
+    total_rate: Decimal = Field(gt=0, description="労使合計の介護保険料率")
+    employee_share: Decimal = Field(gt=0, le=1, description="被保険者の負担割合（労使折半なら 0.5）")
+
+
 class ChildCareSupportLevy(YearRecord):
     """子ども・子育て支援金の率（2026 年 4 月〜）。
 
@@ -276,6 +290,7 @@ class YearSystem(BaseModel):
     workers_accident: WorkersAccidentRate
     child_care_contribution: ChildCareContributionRate
     child_care_support: ChildCareSupportLevy | None = None
+    long_term_care: LongTermCareRate | None = None
     health_grades: tuple[RemunerationGrade, ...]
     pension_grades: tuple[RemunerationGrade, ...]
     salary_deduction: tuple[SalaryDeductionBracket, ...]

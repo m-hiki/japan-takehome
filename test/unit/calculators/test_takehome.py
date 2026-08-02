@@ -8,7 +8,7 @@ import pytest
 
 from japan_takehome.calculators.takehome import calculate_burden
 from japan_takehome.loaders.raw import SystemData
-from japan_takehome.models.conditions import TARGET_INCOMES
+from japan_takehome.models.conditions import DEFAULT_CONDITIONS, TARGET_INCOMES
 
 
 class TestKnownValues:
@@ -215,3 +215,58 @@ class TestEmployerBurden:
         )
 
         assert calculate_burden(inflated, 5_000_000).take_home == calculate_burden(system, 5_000_000).take_home
+
+
+class TestConditions:
+    """`Conditions` を計算へ接続した最初のケース（#29）。
+
+    生成データセットは `DEFAULT_CONDITIONS`（40 歳未満）で作るため介護保険料は常に 0。
+    ライブラリとして条件を渡すと値が入る。
+    """
+
+    OVER_40 = DEFAULT_CONDITIONS.model_copy(update={"has_long_term_care_insurance": True})
+
+    def test_既定は40歳未満なので介護保険料が0(self, system_data: SystemData) -> None:
+        row = calculate_burden(system_data.for_year(2025), 5_000_000)
+
+        assert row.long_term_care_insurance == 0
+        assert row.employer_long_term_care == 0
+
+    def test_40歳以上なら介護保険料が発生し手取りが減る(self, system_data: SystemData) -> None:
+        system = system_data.for_year(2025)
+        under, over = calculate_burden(system, 5_000_000), calculate_burden(system, 5_000_000, self.OVER_40)
+
+        assert over.long_term_care_insurance == 39_120
+        assert over.social_insurance_total - under.social_insurance_total == 39_120
+        assert over.take_home < under.take_home
+
+    def test_介護保険料は社会保険料控除に入るので税も減る(self, system_data: SystemData) -> None:
+        # 手取りの差は介護保険料そのものより小さくなる（所得税・住民税が減るため）。
+        system = system_data.for_year(2025)
+        under, over = calculate_burden(system, 5_000_000), calculate_burden(system, 5_000_000, self.OVER_40)
+
+        assert over.income_tax < under.income_tax
+        assert over.resident_tax < under.resident_tax
+        assert under.take_home - over.take_home < over.long_term_care_insurance
+
+    def test_制度創設前は40歳以上でも0(self, system_data: SystemData) -> None:
+        # 介護保険制度は 2000 年 4 月創設。1999 年以前は条件が真でも発生しない。
+        for year in (1995, 1999):
+            row = calculate_burden(system_data.for_year(year), 5_000_000, self.OVER_40)
+
+            assert row.long_term_care_insurance == 0, f"{year} 年に介護保険料が出ている"
+        assert calculate_burden(system_data.for_year(2000), 5_000_000, self.OVER_40).long_term_care_insurance > 0
+
+    def test_条件を変えても内訳の和は合計と一致する(self, system_data: SystemData) -> None:
+        for year in system_data.available_years:
+            system = system_data.for_year(year)
+            row = calculate_burden(system, 5_000_000, self.OVER_40)
+            parts = (
+                row.health_insurance
+                + row.pension_insurance
+                + row.employment_insurance
+                + row.long_term_care_insurance
+                + row.child_care_support
+            )
+
+            assert parts == row.social_insurance_total, f"{year} 年の内訳が合計と合わない"
