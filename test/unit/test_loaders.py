@@ -640,3 +640,37 @@ class TestResidentTaxExemption:
                     break
 
         assert lines == {2019: 1_000_000, 2020: 1_000_000, 2025: 1_100_000, 2026: 1_190_000}
+
+
+class TestLongTermCare:
+    """介護保険料率（40〜64 歳・全国一律）。制度創設は 2000 年 4 月（#29）。"""
+
+    def test_2000年から収録され1999年以前には行がない(self, system_data: SystemData) -> None:
+        assert sorted(system_data.long_term_care) == [y for y in EXPECTED_YEARS if y >= 2000]
+
+    def test_2000年以降のすべての収録年に行がある(self, system_data: SystemData) -> None:
+        # 行がない年は「制度前」として 0 円になる。年を足したときに料率を入れ忘れると
+        # 40 歳以上の計算が黙って 0 になるため、ここで検出する。
+        missing = [y for y in EXPECTED_YEARS if y >= 2000 and y not in system_data.long_term_care]
+
+        assert not missing, f"介護保険料率が未収録の年: {missing}"
+
+    def test_全年で労使折半(self, system_data: SystemData) -> None:
+        assert {r.employee_share for r in system_data.long_term_care.values()} == {Decimal("0.5")}
+
+    def test_制度創設時は0_6パーセントで総報酬制導入時に下がる(self, system_data: SystemData) -> None:
+        # 2003 年の総報酬制導入で賦課対象に賞与が加わり率が下がる。
+        # 健康保険 8.5%→8.2%・厚生年金 17.35%→13.58% と同じ動き。
+        rates = {y: system_data.long_term_care[y].total_rate for y in (2000, 2001, 2002, 2003)}
+
+        assert rates == {
+            2000: Decimal("0.0060"),
+            2001: Decimal("0.0109"),
+            2002: Decimal("0.0107"),
+            2003: Decimal("0.0089"),
+        }
+
+    def test_据置きの年も行がある(self, system_data: SystemData) -> None:
+        # 協会けんぽの変遷表では改定のない年が空欄になる。前年の率で埋めてある。
+        for year, previous in ((2007, 2006), (2013, 2012), (2016, 2015)):
+            assert system_data.long_term_care[year].total_rate == system_data.long_term_care[previous].total_rate

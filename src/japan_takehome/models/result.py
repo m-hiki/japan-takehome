@@ -21,6 +21,9 @@ class BurdenRow(BaseModel):
     health_insurance: int = Field(description="健康保険料（被保険者負担・年額）")
     pension_insurance: int = Field(description="厚生年金保険料（被保険者負担・年額）")
     employment_insurance: int = Field(description="雇用保険料（労働者負担・年額）")
+    long_term_care_insurance: int = Field(
+        default=0, description="介護保険料（被保険者負担・年額。40 歳以上の条件でのみ発生）"
+    )
     child_care_support: int = Field(default=0, description="子ども・子育て支援金（被保険者負担・年額。2026 年〜）")
     income_tax: int = Field(description="所得税（復興特別所得税を含む・年額）")
     resident_tax: int = Field(description="住民税（所得割 + 均等割・年額）")
@@ -38,6 +41,9 @@ class BurdenRow(BaseModel):
     employer_workers_accident: int = Field(description="労災保険料（事業主が全額負担・年額）")
     employer_child_care_contribution: int = Field(
         description="児童手当拠出金／子ども・子育て拠出金（事業主が全額負担・年額）"
+    )
+    employer_long_term_care: int = Field(
+        default=0, description="介護保険料（事業主負担・年額。40 歳以上の条件でのみ発生）"
     )
     employer_child_care_support: int = Field(
         default=0, description="子ども・子育て支援金（事業主負担・年額。2026 年〜）"

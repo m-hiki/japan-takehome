@@ -15,6 +15,9 @@ from japan_takehome.calculators.social_insurance import (
     calculate_health_insurance,
     calculate_health_insurance_employer,
     calculate_health_insurance_total,
+    calculate_long_term_care,
+    calculate_long_term_care_employer,
+    calculate_long_term_care_total,
     calculate_pension_insurance,
     calculate_pension_insurance_employer,
     calculate_pension_insurance_total,
@@ -28,6 +31,7 @@ from japan_takehome.models.system import (
     ChildCareSupportLevy,
     EmploymentInsuranceRate,
     HealthInsuranceRate,
+    LongTermCareRate,
     PensionRate,
     RemunerationGrade,
     WorkersAccidentRate,
@@ -313,5 +317,50 @@ class TestChildCareSupportLevy:
                 total = calculate_child_care_support_total(system.child_care_support, standard)
                 employee = calculate_child_care_support(system.child_care_support, standard)
                 employer = calculate_child_care_support_employer(system.child_care_support, standard)
+
+                assert employee + employer == total, f"{year} 年・年収 {income:,} 円でずれる"
+
+
+class TestLongTermCare:
+    """介護保険料（40〜64 歳・労使折半）。賦課標準は健康保険の標準報酬月額。"""
+
+    def _rate(self, total: str = "0.0159") -> LongTermCareRate:
+        return LongTermCareRate(year=2025, total_rate=Decimal(total), employee_share=Decimal("0.5"), source=SOURCE)
+
+    def test_令和7年度の手計算値と一致する(self) -> None:
+        # 410,000 × 1.59% ÷ 2 = 3,259.5 → 3,260 円/月 → 39,120 円/年
+        rate = self._rate()
+
+        assert calculate_long_term_care_total(rate, 410_000) == 78_228  # 6,519 円/月
+        assert calculate_long_term_care(rate, 410_000) == 39_120
+        assert calculate_long_term_care_employer(rate, 410_000) == 39_108
+
+    def test_本人と事業主の合計が労使合計と一致する(self) -> None:
+        rate = self._rate()
+        for standard in (58_000, 88_000, 220_000, 410_000, 650_000, 1_390_000):
+            total = calculate_long_term_care_total(rate, standard)
+            employee = calculate_long_term_care(rate, standard)
+            employer = calculate_long_term_care_employer(rate, standard)
+
+            assert employee + employer == total, f"標準報酬月額 {standard:,} 円でずれる"
+
+    def test_健康保険の標準報酬月額に掛かる(self, system_data: SystemData) -> None:
+        # 厚生年金の下限は 88,000 円だが、介護は健康保険と同じ 58,000 円の等級から掛かる。
+        system = system_data.for_year(2025)
+        assert system.long_term_care is not None
+
+        assert find_standard_remuneration(system.health_grades, 60_000) == 58_000
+        assert calculate_long_term_care(system.long_term_care, 58_000) == 5_532  # 461円/月 × 12
+
+    def test_全年全年収で合計一致が成り立つ(self, system_data: SystemData) -> None:
+        for year in system_data.available_years:
+            system = system_data.for_year(year)
+            if system.long_term_care is None:
+                continue
+            for income in TARGET_INCOMES:
+                standard = find_standard_remuneration(system.health_grades, income // MONTHS_PER_YEAR)
+                total = calculate_long_term_care_total(system.long_term_care, standard)
+                employee = calculate_long_term_care(system.long_term_care, standard)
+                employer = calculate_long_term_care_employer(system.long_term_care, standard)
 
                 assert employee + employer == total, f"{year} 年・年収 {income:,} 円でずれる"

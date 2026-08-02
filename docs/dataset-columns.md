@@ -20,10 +20,11 @@ CSV / parquet の列順もそこでのフィールド定義順に一致する。
 | `health_insurance` | 健康保険料 | 被保険者負担の年額 |
 | `pension_insurance` | 厚生年金 | 被保険者負担の年額 |
 | `employment_insurance` | 雇用保険 | 労働者負担の年額 |
+| `long_term_care_insurance` | 介護保険料（被保険者負担） | 健康保険の標準報酬月額 × 介護保険料率 ÷ 2。**固定条件が 40 歳未満のため常に 0** |
 | `child_care_support` | 子ども・子育て支援金（被保険者負担） | 健康保険の標準報酬月額 × 支援金率 ÷ 2（2026 年〜） |
 | `income_tax` | 所得税 | 復興特別所得税を含む年額 |
 | `resident_tax` | 住民税 | 所得割 + 均等割の年額 |
-| `social_insurance_total` | 社会保険合計 | 健康保険 + 厚生年金 + 雇用保険 + 子ども・子育て支援金（2026 年〜） |
+| `social_insurance_total` | 社会保険合計 | 健康保険 + 厚生年金 + 雇用保険 + 介護保険 + 子ども・子育て支援金 |
 | `tax_total` | 税金合計 | 所得税 + 住民税 |
 | `total_burden` | 総負担額 | 社会保険合計 + 税金合計 |
 | `take_home` | 手取り額 | 年収 − 総負担額 |
@@ -34,8 +35,9 @@ CSV / parquet の列順もそこでのフィールド定義順に一致する。
 | `employer_employment_insurance` | 雇用保険料（事業主負担） | 月収 × 事業主負担率（折半ではない） |
 | `employer_workers_accident` | 労災保険料 | 年収 × 労災保険率（事業主が全額負担） |
 | `employer_child_care_contribution` | 児童手当拠出金／子ども・子育て拠出金 | 厚生年金の標準報酬月額 × 拠出金率（事業主が全額負担） |
+| `employer_long_term_care` | 介護保険料（事業主負担） | 労使合計 − 被保険者負担。**固定条件が 40 歳未満のため常に 0** |
 | `employer_child_care_support` | 子ども・子育て支援金（事業主負担） | 労使合計 − 被保険者負担（2026 年〜） |
-| `employer_total` | 事業主負担の合計 | 上記 `employer_` 列の合計（健康保険 + 厚生年金 + 雇用保険 + 労災保険 + 拠出金 + 支援金） |
+| `employer_total` | 事業主負担の合計 | 上記 `employer_` 列の合計（健康保険 + 厚生年金 + 雇用保険 + 労災保険 + 拠出金 + 支援金 + 介護保険） |
 | `total_labor_cost` | 総人件費 | 年収 + 事業主負担合計（会社が支払う総額） |
 | `take_home_rate_of_labor_cost` | 総人件費に対する手取り率 | 手取り額 ÷ 総人件費 |
 

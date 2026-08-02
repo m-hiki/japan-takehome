@@ -20,11 +20,14 @@ from japan_takehome.calculators.social_insurance import (
     calculate_employment_insurance_employer,
     calculate_health_insurance,
     calculate_health_insurance_employer,
+    calculate_long_term_care,
+    calculate_long_term_care_employer,
     calculate_pension_insurance,
     calculate_pension_insurance_employer,
     calculate_workers_accident_insurance,
     find_standard_remuneration,
 )
+from japan_takehome.models.conditions import DEFAULT_CONDITIONS, Conditions
 from japan_takehome.models.result import BurdenRow
 from japan_takehome.models.system import YearSystem
 
@@ -32,8 +35,13 @@ _RATE_DIGITS = 6
 """率の出力桁数。丸めておかないと環境差が CSV の差分として現れうる。"""
 
 
-def calculate_burden(system: YearSystem, annual_income: int) -> BurdenRow:
-    """ある年・ある年収の負担内訳を計算する。"""
+def calculate_burden(system: YearSystem, annual_income: int, conditions: Conditions = DEFAULT_CONDITIONS) -> BurdenRow:
+    """ある年・ある年収の負担内訳を計算する。
+
+    `conditions` は既定で `DEFAULT_CONDITIONS`（Issue #1 の固定条件）。生成データセットは
+    この既定値で作るため、**介護保険料の列は常に 0 になる**。40 歳以上を計算したい場合は
+    `has_long_term_care_insurance=True` の `Conditions` を渡す（`docs/assumptions.md`）。
+    """
     if annual_income <= 0:
         raise ValueError(f"年収は正の値でなければならない: {annual_income}")
 
@@ -45,12 +53,19 @@ def calculate_burden(system: YearSystem, annual_income: int) -> BurdenRow:
     health = calculate_health_insurance(system.health_insurance, standard_health)
     pension = calculate_pension_insurance(system.pension, standard_pension)
     employment = calculate_employment_insurance(system.employment_insurance, monthly_income)
+    # 介護保険（第 2 号被保険者・40〜64 歳）も健康保険料への上乗せ。
+    # 2000 年 4 月の制度創設より前は行がないので、条件が真でも 0 になる。
+    care = (
+        calculate_long_term_care(system.long_term_care, standard_health)
+        if conditions.has_long_term_care_insurance and system.long_term_care
+        else 0
+    )
     # 子ども・子育て支援金は医療保険料への上乗せなので健康保険の標準報酬月額に掛かる。
     # 2026 年 4 月開始で、それ以前の年は行がない。
     support = (
         calculate_child_care_support(system.child_care_support, standard_health) if system.child_care_support else 0
     )
-    social_insurance_total = health + pension + employment + support
+    social_insurance_total = health + pension + employment + care + support
 
     # 事業主負担。本人の手取りには影響しないが「会社が支払う総額」を出すために計算する。
     # 労災保険と拠出金は事業主が全額を負担するため、本人負担側に対応する項目がない。
@@ -59,6 +74,11 @@ def calculate_burden(system: YearSystem, annual_income: int) -> BurdenRow:
     employer_employment = calculate_employment_insurance_employer(system.employment_insurance, monthly_income)
     employer_accident = calculate_workers_accident_insurance(system.workers_accident, annual_income)
     employer_child_care = calculate_child_care_contribution(system.child_care_contribution, standard_pension)
+    employer_care = (
+        calculate_long_term_care_employer(system.long_term_care, standard_health)
+        if conditions.has_long_term_care_insurance and system.long_term_care
+        else 0
+    )
     employer_support = (
         calculate_child_care_support_employer(system.child_care_support, standard_health)
         if system.child_care_support
@@ -70,6 +90,7 @@ def calculate_burden(system: YearSystem, annual_income: int) -> BurdenRow:
         + employer_employment
         + employer_accident
         + employer_child_care
+        + employer_care
         + employer_support
     )
     total_labor_cost = annual_income + employer_total
@@ -114,6 +135,7 @@ def calculate_burden(system: YearSystem, annual_income: int) -> BurdenRow:
         health_insurance=health,
         pension_insurance=pension,
         employment_insurance=employment,
+        long_term_care_insurance=care,
         child_care_support=support,
         income_tax=income_tax,
         resident_tax=resident_tax,
@@ -128,6 +150,7 @@ def calculate_burden(system: YearSystem, annual_income: int) -> BurdenRow:
         employer_employment_insurance=employer_employment,
         employer_workers_accident=employer_accident,
         employer_child_care_contribution=employer_child_care,
+        employer_long_term_care=employer_care,
         employer_child_care_support=employer_support,
         employer_total=employer_total,
         total_labor_cost=total_labor_cost,

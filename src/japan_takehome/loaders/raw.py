@@ -19,6 +19,7 @@ from japan_takehome.models.system import (
     EmploymentInsuranceRate,
     HealthInsuranceRate,
     IncomeTaxBracket,
+    LongTermCareRate,
     PensionRate,
     RemunerationBoundary,
     RemunerationGrade,
@@ -41,6 +42,7 @@ EMPLOYMENT_INSURANCE_FILE = "employment_insurance_rate.csv"
 WORKERS_ACCIDENT_FILE = "workers_accident_rate.csv"
 CHILD_CARE_CONTRIBUTION_FILE = "child_care_contribution_rate.csv"
 CHILD_CARE_SUPPORT_FILE = "child_care_support_levy.csv"
+LONG_TERM_CARE_FILE = "long_term_care_rate.csv"
 REMUNERATION_GRADE_FILE = "remuneration_grades.csv"
 REMUNERATION_TABLE_FILES = {"health": "remuneration_tables_health.csv", "pension": "remuneration_tables_pension.csv"}
 SALARY_DEDUCTION_FILE = "salary_income_deduction.csv"
@@ -121,6 +123,7 @@ class SystemData(BaseModel):
     workers_accident: dict[int, WorkersAccidentRate]
     child_care_contribution: dict[int, ChildCareContributionRate]
     child_care_support: dict[int, ChildCareSupportLevy]
+    long_term_care: dict[int, LongTermCareRate]
     remuneration_boundaries: list[RemunerationBoundary]
     remuneration_tables: dict[str, list[RemunerationTable]]
     salary_deduction: dict[int, list[SalaryDeductionBracket]]
@@ -239,6 +242,7 @@ class SystemData(BaseModel):
             workers_accident=self.workers_accident[year],
             child_care_contribution=self.child_care_contribution[year],
             child_care_support=self.child_care_support.get(year),
+            long_term_care=self.long_term_care.get(year),
             health_grades=self._grades("health", year),
             pension_grades=self._grades("pension", year),
             salary_deduction=tuple(self.salary_deduction[year]),
@@ -263,6 +267,7 @@ def load_system_data(raw_dir: Path) -> SystemData:
         workers_accident=_by_year(_load(raw_dir / WORKERS_ACCIDENT_FILE, WorkersAccidentRate)),
         child_care_contribution=_by_year(_load(raw_dir / CHILD_CARE_CONTRIBUTION_FILE, ChildCareContributionRate)),
         child_care_support=_by_year(_load(raw_dir / CHILD_CARE_SUPPORT_FILE, ChildCareSupportLevy)),
+        long_term_care=_by_year(_load(raw_dir / LONG_TERM_CARE_FILE, LongTermCareRate)),
         remuneration_boundaries=_load(raw_dir / REMUNERATION_GRADE_FILE, RemunerationBoundary),
         remuneration_tables={
             scheme: _load(raw_dir / filename, RemunerationTable)

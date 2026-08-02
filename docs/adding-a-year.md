@@ -54,6 +54,7 @@ WARNING 制度データが未収録のためスキップした年: 27 件（1995
 | `workers_accident_rate.csv` | 1 | 労災保険料率（事業主が全額負担・「その他の各種事業」） |
 | `child_care_contribution_rate.csv` | 1 | 児童手当拠出金／子ども・子育て拠出金の料率（事業主が全額負担） |
 | `child_care_support_levy.csv` | 0 or 1 | 子ども・子育て支援金の率（**任意**・2026 年以降のみ・労使折半） |
+| `long_term_care_rate.csv` | 0 or 1 | 介護保険料率（**任意**・2000 年以降のみ・労使折半・40 歳以上の条件でのみ使う） |
 | `salary_income_deduction.csv` | 複数 | 給与所得控除の速算表 |
 | `basic_deduction.csv` | 複数 | 基礎控除（合計所得金額で区切る） |
 | `income_tax_brackets.csv` | 複数 | 所得税の速算表 |
@@ -67,7 +68,7 @@ WARNING 制度データが未収録のためスキップした年: 27 件（1995
 | `remuneration_tables_health.csv` | — | 健康保険の標準報酬月額表の定義（1 版 1 行） |
 | `remuneration_tables_pension.csv` | — | 厚生年金の標準報酬月額表の定義（1 版 1 行） |
 
-「任意」の 5 ファイルは行がなくてもその年は出力される。それ以外は必須。
+「任意」の 6 ファイルは行がなくてもその年は出力される。それ以外は必須。
 
 ここでいう「任意」は**行の有無だけ**を指す。行を足すなら他のファイルと同じく `source` は必須で、
 `test_すべての制度データに出典がある` の検査対象にも含まれる。
