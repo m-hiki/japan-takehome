@@ -109,6 +109,21 @@ def _by_year[ModelT: YearRecord](records: list[ModelT]) -> dict[int, ModelT]:
     return indexed
 
 
+def _by_year_and_prefecture(records: list[HealthInsuranceRate]) -> dict[tuple[int, str], HealthInsuranceRate]:
+    """健康保険料率を `(年, 都道府県)` で引けるようにする。重複はエラーにする。
+
+    2010 年以降は 1 年に 47 行あるため `_by_year` が使えない。dict 内包表記で組むと重複行を
+    後勝ちで黙って落としてしまうので、他テーブルと同じく明示的に弾く。
+    """
+    indexed: dict[tuple[int, str], HealthInsuranceRate] = {}
+    for record in records:
+        key = (record.year, record.prefecture)
+        if key in indexed:
+            raise ValueError(f"HealthInsuranceRate に {record.year} 年・{record.prefecture} のレコードが重複している")
+        indexed[key] = record
+    return indexed
+
+
 def _grouped_by_year[ModelT: YearRecord](records: list[ModelT]) -> dict[int, list[ModelT]]:
     """1 年に複数行を持つ表（速算表など）を年でまとめる。"""
     grouped: dict[int, list[ModelT]] = defaultdict(list)
@@ -279,9 +294,7 @@ class SystemData(BaseModel):
 def load_system_data(raw_dir: Path) -> SystemData:
     """`data/raw` 配下の CSV をまとめて読み込む。"""
     return SystemData(
-        health_insurance={
-            (r.year, r.prefecture): r for r in _load(raw_dir / HEALTH_INSURANCE_FILE, HealthInsuranceRate)
-        },
+        health_insurance=_by_year_and_prefecture(_load(raw_dir / HEALTH_INSURANCE_FILE, HealthInsuranceRate)),
         pension=_by_year(_load(raw_dir / PENSION_FILE, PensionRate)),
         employment_insurance=_by_year(_load(raw_dir / EMPLOYMENT_INSURANCE_FILE, EmploymentInsuranceRate)),
         workers_accident=_by_year(_load(raw_dir / WORKERS_ACCIDENT_FILE, WorkersAccidentRate)),

@@ -1,5 +1,6 @@
 """`data/raw` の読み込みのユニットテスト。"""
 
+import shutil
 from decimal import Decimal
 from pathlib import Path
 
@@ -184,6 +185,18 @@ class TestHealthInsurance:
         assert system_data.health_insurance_for(2026, "新潟県").total_rate == Decimal("0.0921")
         assert system_data.health_insurance_for(2026, "東京都").total_rate == Decimal("0.0985")
         assert system_data.health_insurance_for(2026, "佐賀県").total_rate == Decimal("0.1055")
+
+    def test_同じ年と都道府県が重複しているとValueErrorになる(self, tmp_path: Path) -> None:
+        # 1 年 47 行あるので _by_year が使えない。dict 内包表記だと後勝ちで黙って落ちてしまう。
+        raw_dir = tmp_path / "raw"
+        shutil.copytree(Path("data/raw"), raw_dir)
+        target = raw_dir / "health_insurance_rate.csv"
+        lines = target.read_text(encoding="utf-8").splitlines()
+        duplicated = next(line for line in lines if line.startswith("2026,東京都,"))
+        target.write_text("\n".join([*lines, duplicated]) + "\n", encoding="utf-8")
+
+        with pytest.raises(ValueError, match="2026 年・東京都 のレコードが重複している"):
+            load_system_data(raw_dir)
 
     def test_収録にない都道府県はValueErrorになる(self, system_data: SystemData) -> None:
         # 2010年以降はフォールバック先の「全国」も無いので、綴り違いは黙って通さない。
