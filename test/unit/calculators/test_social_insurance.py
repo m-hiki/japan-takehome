@@ -73,7 +73,7 @@ class TestPremiums:
     def test_健康保険料は令和7年東京の手計算値と一致する(self) -> None:
         # 410,000 × 9.91% ÷ 2 = 20,315.5 → 20,316 円/月 → 243,792 円/年
         rate = HealthInsuranceRate(
-            year=2025, total_rate=Decimal("0.0991"), employee_share=Decimal("0.5"), source=SOURCE
+            year=2025, prefecture="東京都", total_rate=Decimal("0.0991"), employee_share=Decimal("0.5"), source=SOURCE
         )
         assert calculate_health_insurance(rate, 410_000) == 243_792
 
@@ -107,7 +107,7 @@ class TestEmployerPremiums:
 
     def _health(self) -> HealthInsuranceRate:
         return HealthInsuranceRate(
-            year=2025, total_rate=Decimal("0.0991"), employee_share=Decimal("0.5"), source=SOURCE
+            year=2025, prefecture="東京都", total_rate=Decimal("0.0991"), employee_share=Decimal("0.5"), source=SOURCE
         )
 
     def _pension(self) -> PensionRate:

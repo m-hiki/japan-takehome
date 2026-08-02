@@ -107,14 +107,40 @@ Issue #1 の «Calculation Conditions» に対応する。実装上は
 ### `Conditions` は生成データセットでは固定、ライブラリでは可変
 
 `calculate_burden(system, annual_income, conditions=DEFAULT_CONDITIONS)` の第 3 引数で条件を
-渡せる。**生成データセットは既定値（40 歳未満）で作る**ので `long_term_care_insurance` 列と
+渡せる。**生成データセットは既定値（東京都・40 歳未満）で作る**ので `long_term_care_insurance` 列と
 `employer_long_term_care` 列は常に 0 になるが、ライブラリとして
 `has_long_term_care_insurance=True` を渡せば介護保険料が入る。
+
+都道府県は `SystemData.for_year(year, prefecture)` で健康保険料率の選択に効く。
+
+```python
+data = load_system_data(Path("data/raw"))
+conditions = DEFAULT_CONDITIONS.model_copy(update={"prefecture": "佐賀県"})
+row = calculate_burden(data.for_year(2026, conditions.prefecture), 5_000_000, conditions)
+```
 
 出力に条件軸（`age_group` 列など）を足さないのは、Issue #1 の目的が「**同一条件**で比較できる
 時系列」だから。軸を足すと行数が条件の数だけ増え、都道府県（47）や業種（54）まで広げると
 現実的でなくなる。時系列は固定条件のまま、条件を変えたい利用者はライブラリを呼ぶ、という分担にする。
 条件別のファイルを追加するのは後からでも容易（別の `Conditions` を渡して書き出すだけ）。
+
+### 健康保険料率の都道府県差は 2010 年から
+
+協会けんぽの**都道府県単位保険料率は平成 21 年 9 月分から**。それ以前は政府管掌健康保険で
+全国一律だった。本データセットの基準日は 4 月 1 日なので、**2009 年はまだ全国一律**として扱い、
+都道府県別の行を持つのは 2010 年以降になる。
+
+そのため `health_insurance_rate.csv` は 1995〜2009 年が `prefecture=全国` の 1 行、
+2010〜2026 年が 47 都道府県ぶんの行という形になっている。`SystemData.health_insurance_for` は
+`(年, 都道府県)` で引いて、無ければ `(年, "全国")` へ落とす。**2010 年以降はフォールバック先が
+無いので、都道府県名の綴り違いは `ValueError` になる**（「東京」は不可、「東京都」が正）。
+
+料率差は年を追うごとに開いている。2010 年度は 9.26%（長野）〜9.42%（北海道）で 0.16 ポイントの
+幅だったが、2026 年度は 9.21%（新潟）〜10.55%（佐賀）で 1.34 ポイントある。年収 500 万円だと
+新潟と佐賀で健康保険料が年 3.3 万円違う。
+
+都道府県で変わるのは**健康保険料率だけ**で、厚生年金・雇用保険・介護保険・所得税は全国一律。
+住民税の超過課税と非課税限度額の級地区分にも自治体差があるが、こちらは別 Issue とする。
 
 ### 介護保険は 2000 年 4 月から・全国一律
 
