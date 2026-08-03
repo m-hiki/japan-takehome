@@ -9,15 +9,18 @@ from decimal import Decimal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
-class _Record(BaseModel):
-    """制度データ共通の基底（不変・出典必須）。"""
+class Record(BaseModel):
+    """制度データ共通の基底（不変・出典必須）。
+
+    `data/raw` の全レコードがこれを継承する。年を持つものは `YearRecord`。
+    """
 
     model_config = ConfigDict(frozen=True)
 
     source: str = Field(min_length=1, description="出典（機関名と資料名）")
 
 
-class YearRecord(_Record):
+class YearRecord(Record):
     """対象年で引く制度データの基底（ローダが年で索引するための共通の型）。"""
 
     year: int
@@ -121,7 +124,7 @@ class ChildCareContributionRate(YearRecord):
     rate: Decimal = Field(gt=0, description="拠出金率（事業主が全額負担）")
 
 
-class RemunerationBoundary(_Record):
+class RemunerationBoundary(Record):
     """標準報酬月額 1 つ分の区切り（`remuneration_grades.csv` の 1 行）。
 
     報酬月額から標準報酬月額への対応は**健康保険と厚生年金で共通**であり、期間によっても
@@ -145,7 +148,7 @@ class RemunerationBoundary(_Record):
     )
 
 
-class RemunerationTable(_Record):
+class RemunerationTable(Record):
     """ある期間に適用される標準報酬月額表の定義（`remuneration_tables_*.csv` の 1 行）。
 
     等級を並べるのではなく、マスタのどこからどこまでを使うかだけを持つ。

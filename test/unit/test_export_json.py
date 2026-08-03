@@ -5,6 +5,7 @@
 散文の約束ではなく実際に回して確認する。
 """
 
+import csv
 import json
 from decimal import Decimal
 from pathlib import Path
@@ -14,7 +15,7 @@ import pandas as pd
 import pytest
 
 from japan_takehome.calculators.takehome import calculate_burden
-from japan_takehome.export_json import UNVERIFIED_MARKER, dump, read_version
+from japan_takehome.export_json import UNVERIFIED_MARKER, all_records, dump, read_version
 from japan_takehome.loaders.raw import SystemData
 from japan_takehome.models.conditions import DEFAULT_CONDITIONS, TARGET_INCOMES
 from japan_takehome.models.system import (
@@ -167,6 +168,26 @@ class TestFormat:
         assert sorted(int(year) for year in exported["years"]) == system_data.available_years
 
 
+class TestAllRecords:
+    """`all_records` が `data/raw` の全 CSV と 1 対 1 であること。
+
+    ここが漏れると `unverified` の申告も漏れる。テーブルを足したときに気づけるようにする。
+    """
+
+    def test_全CSVを網羅している(self, system_data: SystemData) -> None:
+        files = {path.stem for path in REPO_ROOT.joinpath("data", "raw").glob("*.csv")}
+
+        assert set(all_records(system_data)) == files
+
+    def test_行数がCSVと一致する(self, system_data: SystemData) -> None:
+        counts = {}
+        for name, records in all_records(system_data).items():
+            with REPO_ROOT.joinpath("data", "raw", f"{name}.csv").open(encoding="utf-8") as handle:
+                counts[name] = (len(records), len(list(csv.DictReader(handle))))
+
+        assert not [name for name, (loaded, rows) in counts.items() if loaded != rows], counts
+
+
 class TestMeta:
     def test_バージョンがpyprojectと一致する(self, exported: dict[str, Any]) -> None:
         assert exported["meta"]["version"] == read_version(REPO_ROOT)
@@ -174,19 +195,21 @@ class TestMeta:
     def test_固定条件がDEFAULT_CONDITIONSと一致する(self, exported: dict[str, Any]) -> None:
         assert exported["meta"]["conditions"] == DEFAULT_CONDITIONS.model_dump()
 
-    def test_一次資料の裏付けがない値が申告されている(self, exported: dict[str, Any], system_data: SystemData) -> None:
-        declared = {(item["table"], year) for item in exported["meta"]["unverified"] for year in item["years"]}
-        marked = {
-            ("child_care_contribution_rate", record.year)
-            for record in system_data.child_care_contribution.values()
-            if UNVERIFIED_MARKER in record.source
-        } | {
-            ("resident_tax_exemption", record.year)
-            for record in system_data.resident_tax_exemption.values()
-            if UNVERIFIED_MARKER in record.source
-        }
+    def test_一次資料の裏付けがない値が申告されている(self, exported: dict[str, Any]) -> None:
+        """`data/raw` を直接走査して照合する。
 
-        assert declared == marked
+        `export_json` が見ているテーブルの一覧をここへ書き写すと、**片方だけ増やしたときに
+        気づけない**。CSV を正として突き合わせれば、印を付けたテーブルが申告から漏れれば落ちる。
+        """
+        expected: dict[str, list[int]] = {}
+        for path in sorted(REPO_ROOT.joinpath("data", "raw").glob("*.csv")):
+            with path.open(encoding="utf-8") as handle:
+                marked = [row for row in csv.DictReader(handle) if UNVERIFIED_MARKER in row["source"]]
+            if marked:
+                expected[path.stem] = sorted({int(row["year"]) for row in marked if row.get("year")})
+        declared = {item["table"]: item["years"] for item in exported["meta"]["unverified"]}
+
+        assert declared == expected
 
 
 def test_コミット済みのJSONが再生成した結果と一致する(system_data: SystemData) -> None:

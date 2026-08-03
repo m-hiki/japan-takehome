@@ -4,9 +4,10 @@
 置くのは、モデルや CSV の列を変えたときに向こうが黙って壊れるのを防ぐため
 （`make ci` がこのファイルの再現性まで検証する）。
 
-設計上の約束は 2 つ。
+設計上の約束は 3 つ（`docs/json-schema.md` の «3 つの約束» と同じ）。
 
 - **率は文字列**にする。`0.0991` を IEEE 754 の倍精度で読むと丸めが 1 円ずれる年が出る
+- **金額は整数**。円で持ち、小数にしない
 - **制度が存在しない年はキーごと無い**。`null` を置かない（介護保険の 1999 年以前など）
 
 スキーマは `docs/json-schema.md`。
@@ -14,13 +15,14 @@
 
 import json
 import tomllib
+from collections.abc import Mapping, Sequence
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
 from japan_takehome.loaders.raw import SystemData
 from japan_takehome.models.conditions import DEFAULT_CONDITIONS, TARGET_INCOMES
-from japan_takehome.models.system import RemunerationTable, YearRecord
+from japan_takehome.models.system import Record, RemunerationTable, YearRecord
 
 UNVERIFIED_MARKER = "【一次資料未確定】"
 """一次資料に到達できていない値の `source` に付ける印。ここを拾ってメタ情報に載せる。"""
@@ -141,25 +143,55 @@ def _by_upper_bound(bracket: Any) -> tuple[bool, int]:
     return (bracket.upper_bound is None, bracket.upper_bound or 0)
 
 
+def all_records(system_data: SystemData) -> dict[str, Sequence[Record]]:
+    """`data/raw` の CSV 名 → その全レコード。**全テーブルを漏れなく列挙する。**
+
+    一部のテーブルだけを見ると、印を付けた値が申告から漏れても気づけない。
+    実際の CSV と 1 対 1 であることは `test_export_json.py` が
+    `data/raw/*.csv` を直接走査して検査する。
+    """
+    return {
+        "health_insurance_rate": list(system_data.health_insurance.values()),
+        "pension_rate": list(system_data.pension.values()),
+        "employment_insurance_rate": list(system_data.employment_insurance.values()),
+        "workers_accident_rate": list(system_data.workers_accident.values()),
+        "child_care_contribution_rate": list(system_data.child_care_contribution.values()),
+        "child_care_support_levy": list(system_data.child_care_support.values()),
+        "long_term_care_rate": list(system_data.long_term_care.values()),
+        "remuneration_grades": list(system_data.remuneration_boundaries),
+        "remuneration_tables_health": list(system_data.remuneration_tables["health"]),
+        "remuneration_tables_pension": list(system_data.remuneration_tables["pension"]),
+        "salary_income_deduction": _flatten(system_data.salary_deduction),
+        "basic_deduction": _flatten(system_data.basic_deduction),
+        "income_tax_brackets": _flatten(system_data.income_tax_brackets),
+        "resident_tax_brackets": _flatten(system_data.resident_tax_brackets),
+        "resident_tax_per_capita": list(system_data.resident_tax_per_capita.values()),
+        "resident_tax_exemption": list(system_data.resident_tax_exemption.values()),
+        "resident_tax_adjustment": _flatten(system_data.resident_tax_adjustments),
+        "special_income_tax": list(system_data.special_income_tax.values()),
+        "income_tax_reduction": list(system_data.income_tax_reduction.values()),
+        "resident_tax_reduction": list(system_data.resident_tax_reduction.values()),
+    }
+
+
+def _flatten(grouped: Mapping[int, Sequence[Record]]) -> list[Record]:
+    """年でまとめてある表を 1 本のリストに崩す（`Mapping` / `Sequence` は共変なので型が通る）。"""
+    return [record for records in grouped.values() for record in records]
+
+
 def _unverified(system_data: SystemData) -> list[dict[str, Any]]:
     """一次資料に到達できていない値をテーブル名と年でまとめる。
 
     `source` の印を拾うので、`data/raw` 側で印を外せばここからも消える。
+    年を持たないテーブル（等級表）は `years` が空配列になる。
     """
-    tables: dict[str, list[YearRecord]] = {
-        "child_care_contribution_rate": list(system_data.child_care_contribution.values()),
-        "resident_tax_exemption": list(system_data.resident_tax_exemption.values()),
-        "workers_accident_rate": list(system_data.workers_accident.values()),
-        "health_insurance_rate": list(system_data.health_insurance.values()),
-        "pension_rate": list(system_data.pension.values()),
-        "long_term_care_rate": list(system_data.long_term_care.values()),
-    }
     found = []
-    for name, records in tables.items():
-        marked = sorted({record.year for record in records if UNVERIFIED_MARKER in record.source})
+    for name, records in sorted(all_records(system_data).items()):
+        marked = [record for record in records if UNVERIFIED_MARKER in record.source]
         if marked:
+            years = sorted({record.year for record in marked if isinstance(record, YearRecord)})
             found.append(
-                {"table": name, "years": marked, "note": "一次資料に到達できていない。data/raw の source を参照"}
+                {"table": name, "years": years, "note": "一次資料に到達できていない。data/raw の source を参照"}
             )
     return found
 
