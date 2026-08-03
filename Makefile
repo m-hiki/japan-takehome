@@ -71,8 +71,13 @@ docs:  ## data/raw から docs/verification.md（検算ベクトル）を再生�
 	@echo "📝 generate verification vectors"
 	@$(UV) run japan-takehome docs
 
+.PHONY: export-json
+export-json:  ## data/raw から data/generated/system.json を再生成
+	@echo "🧾 export system.json"
+	@$(UV) run japan-takehome export-json
+
 .PHONY: build-all
-build-all: generate docs plot  ## データセット・検算ベクトル・グラフをまとめて再生成
+build-all: generate export-json docs plot  ## データセット・JSON・検算ベクトル・グラフをまとめて再生成
 	@echo "✅ dataset and graphs regenerated"
 
 # 「計算結果はすべて自動生成する」を守るため、生データから作り直して**リポジトリに記録済みの
@@ -92,9 +97,9 @@ build-all: generate docs plot  ## データセット・検算ベクトル・グ�
 # （docs 全体を見ると、書きかけのドキュメントがあるだけで CI が落ちてしまう）。
 GENERATED_DOCS := docs/verification.md
 .PHONY: verify-generated
-verify-generated: generate docs  ## data/generated と検算ベクトルが data/raw から再現できることを検証
+verify-generated: generate export-json docs  ## 生成物が data/raw から再現できることを検証
 	@git diff --exit-code -- data/generated $(GENERATED_DOCS) \
-		|| { echo "❌ 生成物が古い。make generate && make docs の結果をコミットする"; exit 1; }
+		|| { echo "❌ 生成物が古い。make build-all の結果をコミットする"; exit 1; }
 	@untracked=$$(git ls-files --others --exclude-standard -- data/generated); \
 		[ -z "$$untracked" ] \
 		|| { echo "❌ data/generated に未追跡の成果物がある:"; echo "$$untracked" | sed 's/^/   /'; exit 1; }

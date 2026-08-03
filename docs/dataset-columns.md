@@ -1,7 +1,8 @@
 # データセットの列定義
 
-`data/generated` には 2 つのファイルがある。主となるのは `burden_table` で、
+`data/generated` の成果物のうち、**表形式の 2 つ**の列を定義する。主となるのは `burden_table` で、
 `remuneration_grades_expanded.csv` は正規化して持っている標準報酬月額表を展開した参考用の一覧。
+`system.json`（別実装が計算に使う制度データ）は [`json-schema.md`](./json-schema.md) を参照。
 
 `data/generated/burden_table.csv` と `burden_table.parquet` の列。
 列名は機械可読性を優先して英語の snake_case にしてある。列の定義そのものは

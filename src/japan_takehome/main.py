@@ -1,12 +1,13 @@
 """CLI エントリポイント。
 
 `generate`（data/raw → data/generated）、`plot`（data/generated → graphs）、
-`docs`（data/raw → docs/verification.md）の 3 コマンドを持つ。いずれも make から呼ばれる。
+`docs`（data/raw → docs/verification.md）、`export-json`（data/raw → data/generated/system.json）
+の 4 コマンドを持つ。いずれも make から呼ばれる。
 """
 
 import typer
 
-from japan_takehome import graphs, pipeline, verification
+from japan_takehome import export_json, graphs, pipeline, verification
 from japan_takehome.configs.config import paths
 from japan_takehome.configs.log import logger
 from japan_takehome.loaders.raw import load_system_data
@@ -39,6 +40,16 @@ def docs() -> None:
     content = verification.build_markdown(load_system_data(paths.raw_dir))
     paths.verification_md.write_text(content, encoding="utf-8")
     logger.info("生成: %s（%d 件）", paths.verification_md, len(verification.CASES))
+
+
+@app.command("export-json")
+def export_json_command() -> None:
+    """制度データを `data/generated/system.json` へ書き出す。"""
+    system_data = load_system_data(paths.raw_dir)
+    version = export_json.read_version(paths.root)
+    paths.generated_dir.mkdir(parents=True, exist_ok=True)
+    paths.system_json.write_text(export_json.dump(system_data, version), encoding="utf-8")
+    logger.info("生成: %s（%d 年・v%s）", paths.system_json, len(system_data.available_years), version)
 
 
 if __name__ == "__main__":

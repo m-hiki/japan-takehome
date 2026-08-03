@@ -49,4 +49,5 @@ jobs:
             --title "$GITHUB_REF_NAME" \
             --generate-notes \
             data/generated/burden_table.csv \
-            data/generated/burden_table.parquet
+            data/generated/burden_table.parquet \
+            data/generated/system.json
