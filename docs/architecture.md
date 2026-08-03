@@ -58,6 +58,16 @@ graphs/*.png
 丸めの差は金額の差に直結するため、`calculators/rounding.py` にまとめて、
 どこでどう丸めているかを [`docs/formulas.md`](./formulas.md) から追えるようにする。
 
+### 仕様書の数値は実装から生成する
+
+検算例を手で書くと、実装を直したときに数値だけが古いまま残る。
+[`docs/verification.md`](./verification.md) は `make docs` が計算関数を呼んで組み立て、
+`make verify-generated` が乖離を差分として検出する。`docs/` の中で生成物はこれ 1 つだけ。
+
+同じ理由で、[`docs/raw-schema.md`](./raw-schema.md) の列名が実際の CSV と一致することと、
+[`docs/formulas.md`](./formulas.md) の端数処理の一覧が `rounding.py` の関数名と対応していることを
+[`test/unit/test_docs.py`](../test/unit/test_docs.py) が検査する。
+
 ### 成果物はコミットする
 
 `data/generated/` と `graphs/` は本プロジェクトの成果物なのでコミットする

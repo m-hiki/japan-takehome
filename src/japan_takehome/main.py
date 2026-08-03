@@ -1,14 +1,15 @@
 """CLI エントリポイント。
 
-`generate`（data/raw → data/generated）と `plot`（data/generated → graphs）の 2 コマンドだけを持つ。
-どちらも make から呼ばれる（`make generate` / `make plot`）。
+`generate`（data/raw → data/generated）、`plot`（data/generated → graphs）、
+`docs`（data/raw → docs/verification.md）の 3 コマンドを持つ。いずれも make から呼ばれる。
 """
 
 import typer
 
-from japan_takehome import graphs, pipeline
+from japan_takehome import graphs, pipeline, verification
 from japan_takehome.configs.config import paths
 from japan_takehome.configs.log import logger
+from japan_takehome.loaders.raw import load_system_data
 
 app = typer.Typer(
     help="日本の給与所得者の税・社会保険負担推移データセットを生成する。",
@@ -30,6 +31,14 @@ def plot() -> None:
     """生成データセットからグラフを再生成する。"""
     outputs = graphs.plot(paths.burden_table_csv, paths.graphs_dir)
     logger.info("完了: %d 件のグラフ", len(outputs))
+
+
+@app.command()
+def docs() -> None:
+    """検算ベクトル（`docs/verification.md`）を再生成する。"""
+    content = verification.build_markdown(load_system_data(paths.raw_dir))
+    paths.verification_md.write_text(content, encoding="utf-8")
+    logger.info("生成: %s（%d 件）", paths.verification_md, len(verification.CASES))
 
 
 if __name__ == "__main__":

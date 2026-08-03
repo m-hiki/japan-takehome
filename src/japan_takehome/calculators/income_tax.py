@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from decimal import Decimal
 
 from japan_takehome.calculators import reduction as reduction_module
+from japan_takehome.calculators.brackets import find_by_upper_bound
 from japan_takehome.calculators.rounding import floor_to, yen_floor
 from japan_takehome.models.system import (
     BasicDeductionBracket,
@@ -27,13 +28,9 @@ INCOME_TAX_UNIT = 100
 
 def calculate_salary_income_deduction(brackets: Sequence[SalaryDeductionBracket], annual_income: int) -> int:
     """給与所得控除額を求める。控除額が給与収入を超えないようクランプする。"""
-    if not brackets:
-        raise ValueError("給与所得控除の速算表が空である")
-    for bracket in sorted(brackets, key=lambda b: (b.upper_bound is None, b.upper_bound or 0)):
-        if bracket.upper_bound is None or annual_income <= bracket.upper_bound:
-            deduction = yen_floor(Decimal(annual_income) * bracket.rate + bracket.addition)
-            return min(deduction, annual_income)
-    raise ValueError(f"給与収入 {annual_income:,} 円に対応する区分が見つからない")
+    bracket = find_by_upper_bound(brackets, annual_income, "給与所得控除の速算表")
+    deduction = yen_floor(Decimal(annual_income) * bracket.rate + bracket.addition)
+    return min(deduction, annual_income)
 
 
 def find_basic_deduction(brackets: Sequence[BasicDeductionBracket], total_income: int) -> BasicDeductionBracket:
@@ -41,12 +38,7 @@ def find_basic_deduction(brackets: Sequence[BasicDeductionBracket], total_income
 
     2020 年以降は合計所得金額で逓減し、2025 年分は上乗せ特例で段階が増えるため区分の選択が必要。
     """
-    if not brackets:
-        raise ValueError("基礎控除の表が空である")
-    for bracket in sorted(brackets, key=lambda b: (b.upper_bound is None, b.upper_bound or 0)):
-        if bracket.upper_bound is None or total_income <= bracket.upper_bound:
-            return bracket
-    raise ValueError(f"合計所得金額 {total_income:,} 円に対応する基礎控除の区分が見つからない")
+    return find_by_upper_bound(brackets, total_income, "基礎控除の表")
 
 
 def calculate_taxable_income(
@@ -66,10 +58,8 @@ def apply_brackets(brackets: Sequence[IncomeTaxBracket], taxable_income: int) ->
         raise ValueError("所得税の速算表が空である")
     if taxable_income <= 0:
         return 0
-    for bracket in sorted(brackets, key=lambda b: (b.upper_bound is None, b.upper_bound or 0)):
-        if bracket.upper_bound is None or taxable_income <= bracket.upper_bound:
-            return yen_floor(Decimal(taxable_income) * bracket.rate - bracket.deduction)
-    raise ValueError(f"課税所得 {taxable_income:,} 円に対応する区分が見つからない")
+    bracket = find_by_upper_bound(brackets, taxable_income, "所得税の速算表")
+    return yen_floor(Decimal(taxable_income) * bracket.rate - bracket.deduction)
 
 
 def calculate_income_tax(

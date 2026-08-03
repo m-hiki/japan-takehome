@@ -1,0 +1,267 @@
+"""検算ベクトル（`docs/verification.md`）を生成する。
+
+仕様書の検算例を手で書くと、実装を直したときに数値だけが古いまま残る。**実際の計算関数を
+呼んで Markdown を組み立て**、`make verify-generated` が乖離を差分として検出できるようにする。
+
+各ステップの値は再合成した結果が `calculate_burden` の出力と一致することを確かめてから
+書き出す。一致しなければ生成が失敗するので、表と実装がずれた状態では commit できない。
+"""
+
+from collections.abc import Iterator
+from dataclasses import dataclass
+from decimal import Decimal
+
+from japan_takehome.calculators import reduction as reduction_module
+from japan_takehome.calculators.brackets import find_by_upper_bound
+from japan_takehome.calculators.income_tax import apply_brackets, find_basic_deduction
+from japan_takehome.calculators.resident_tax import (
+    calculate_adjustment_deduction,
+    calculate_income_levy,
+    is_exempt,
+)
+from japan_takehome.calculators.rounding import floor_to, yen_floor
+from japan_takehome.calculators.takehome import calculate_burden
+from japan_takehome.loaders.raw import SystemData
+from japan_takehome.models.conditions import DEFAULT_CONDITIONS
+from japan_takehome.models.result import BurdenRow
+from japan_takehome.models.system import YearSystem
+
+
+@dataclass(frozen=True)
+class Case:
+    """検算ベクトル 1 件。年と年収、そしてこの例で確認できる分岐。"""
+
+    year: int
+    income: int
+    focus: str
+
+
+CASES: tuple[Case, ...] = (
+    Case(1995, 5_000_000, "税源移譲前（住民税の所得割が 3 段階）・調整控除なし・復興特別所得税なし"),
+    Case(1999, 5_000_000, "定率減税（定率方式・上限あり）が所得税と住民税の両方にかかる"),
+    Case(2003, 5_000_000, "総報酬制の導入で健康保険・厚生年金の月額料率が下がった年"),
+    Case(2024, 5_000_000, "定額減税（定額方式）"),
+    Case(2025, 5_000_000, "現行制度の基本形"),
+    Case(2026, 1_000_000, "住民税が全額非課税になる帯（合計所得金額が非課税限度額以下）・最低等級"),
+    Case(2026, 1_200_000, "均等割のみ課税の帯（所得割が 0 でも均等割は残る）・子ども・子育て支援金"),
+    Case(2026, 20_000_000, "標準報酬月額が健康保険・厚生年金とも最高等級で頭打ち（上限額が両者で違う）"),
+)
+"""検算ベクトルに載せる組み合わせ。**それぞれ違う分岐を通る**ものを選んである。"""
+
+
+@dataclass(frozen=True)
+class Step:
+    """検算表の 1 行。"""
+
+    item: str
+    formula: str
+    value: str
+
+
+def _yen(amount: int) -> str:
+    return f"{amount:,}"
+
+
+def _minus(amount: int) -> str:
+    """控除額の表示。0 のときに `−0` と出さない。"""
+    return f"−{_yen(amount)}" if amount else "0"
+
+
+def _rate(value: Decimal) -> str:
+    """料率を百分率の文字列にする（`0.0991` → `9.91%`）。"""
+    return f"{(value * 100).normalize():f}%"
+
+
+def _social_insurance_steps(system: YearSystem, row: BurdenRow) -> Iterator[Step]:
+    health = system.health_insurance
+    pension = system.pension
+    employment = system.employment_insurance
+    standard_health = _yen(row.standard_remuneration_health)
+    yield Step("月収", f"{_yen(row.annual_income)} ÷ 12（円未満切捨て）", _yen(row.monthly_income))
+    yield Step("標準報酬月額（健康保険）", "月収を等級表に当てはめる", standard_health)
+    yield Step("標準報酬月額（厚生年金）", "月収を等級表に当てはめる", _yen(row.standard_remuneration_pension))
+    yield Step(
+        f"健康保険料（{health.prefecture}）",
+        f"round({standard_health} × {_rate(health.total_rate)} × {health.employee_share}) × 12",
+        _yen(row.health_insurance),
+    )
+    yield Step(
+        "厚生年金保険料",
+        f"round({_yen(row.standard_remuneration_pension)} × {_rate(pension.total_rate)}"
+        f" × {pension.employee_share}) × 12",
+        _yen(row.pension_insurance),
+    )
+    yield Step(
+        "雇用保険料",
+        f"round({_yen(row.monthly_income)} × {_rate(employment.employee_rate)}) × 12",
+        _yen(row.employment_insurance),
+    )
+    levy = system.child_care_support
+    if levy is not None:
+        yield Step(
+            "子ども・子育て支援金",
+            f"round({standard_health} × {_rate(levy.total_rate)} × {levy.employee_share}) × 12",
+            _yen(row.child_care_support),
+        )
+    yield Step("社会保険合計", "上記の合計（社会保険料控除の額）", _yen(row.social_insurance_total))
+
+
+def _income_tax_steps(system: YearSystem, row: BurdenRow, total_income: int) -> Iterator[Step]:
+    salary_bracket = find_by_upper_bound(system.salary_deduction, row.annual_income, "給与所得控除の速算表")
+    basic = find_basic_deduction(system.basic_deduction, total_income)
+    gross_tax = apply_brackets(system.income_tax_brackets, row.taxable_income_for_income_tax)
+    base_tax = reduction_module.apply(gross_tax, system.income_tax_reduction)
+    surtax = yen_floor(Decimal(base_tax) * system.special_income_tax.rate) if system.special_income_tax else 0
+
+    yield Step(
+        "給与所得控除",
+        f"floor({_yen(row.annual_income)} × {_rate(salary_bracket.rate)} + {_yen(salary_bracket.addition)})",
+        _yen(row.salary_income_deduction),
+    )
+    yield Step(
+        "合計所得金額",
+        f"{_yen(row.annual_income)} − {_yen(row.salary_income_deduction)}",
+        _yen(total_income),
+    )
+    yield Step("基礎控除（所得税）", "合計所得金額に対応する区分", _yen(basic.income_tax))
+    yield Step(
+        "課税所得（所得税）",
+        f"floor_1000({_yen(row.annual_income)} − {_yen(row.salary_income_deduction)}"
+        f" − {_yen(row.social_insurance_total)} − {_yen(basic.income_tax)})",
+        _yen(row.taxable_income_for_income_tax),
+    )
+    tax_bracket = find_by_upper_bound(system.income_tax_brackets, row.taxable_income_for_income_tax, "所得税の速算表")
+    yield Step(
+        "算出税額",
+        f"floor({_yen(row.taxable_income_for_income_tax)} × {_rate(tax_bracket.rate)} − {_yen(tax_bracket.deduction)})",
+        _yen(gross_tax),
+    )
+    if system.income_tax_reduction is not None:
+        yield Step(
+            f"減税（{system.income_tax_reduction.name}）",
+            _reduction_formula(system.income_tax_reduction.rate, system.income_tax_reduction.cap, gross_tax),
+            _minus(gross_tax - base_tax),
+        )
+        yield Step("基準所得税額", f"{_yen(gross_tax)} − {_yen(gross_tax - base_tax)}", _yen(base_tax))
+    if system.special_income_tax is not None:
+        yield Step(
+            "復興特別所得税",
+            f"floor({_yen(base_tax)} × {_rate(system.special_income_tax.rate)})",
+            _yen(surtax),
+        )
+    yield Step("所得税", f"floor_100({_yen(base_tax)} + {_yen(surtax)})", _yen(row.income_tax))
+    _check("所得税", row.income_tax, floor_to(base_tax + surtax, 100))
+
+
+def _resident_tax_steps(system: YearSystem, row: BurdenRow, total_income: int) -> Iterator[Step]:
+    basic = find_basic_deduction(system.basic_deduction, total_income)
+    exemption = system.resident_tax_exemption
+    taxable = row.taxable_income_for_resident_tax
+    levy = calculate_income_levy(system.resident_tax_brackets, taxable)
+    adjustment = calculate_adjustment_deduction(system.resident_tax_adjustments, taxable)
+    after_adjustment = max(levy - adjustment, 0)
+    after_reduction = reduction_module.apply(after_adjustment, system.resident_tax_reduction)
+    per_capita = system.resident_tax_per_capita.per_capita
+
+    verdict = "非課税（以下）" if is_exempt(exemption, total_income) else "課税（超）"
+    yield Step(
+        "非課税限度額の判定",
+        f"合計所得金額 {_yen(total_income)} と限度額 {_yen(exemption.total_income_limit)} を比べる",
+        verdict,
+    )
+    if is_exempt(exemption, total_income):
+        yield Step("住民税", "均等割も所得割も課さない", "0")
+        _check("住民税", row.resident_tax, 0)
+        return
+
+    yield Step("基礎控除（住民税）", "所得税とは別の額", _yen(basic.resident_tax))
+    yield Step(
+        "課税所得（住民税）",
+        f"floor_1000({_yen(row.annual_income)} − {_yen(row.salary_income_deduction)}"
+        f" − {_yen(row.social_insurance_total)} − {_yen(basic.resident_tax)})",
+        _yen(taxable),
+    )
+    if taxable > 0:
+        bracket = find_by_upper_bound(system.resident_tax_brackets, taxable, "住民税の速算表")
+        yield Step(
+            "所得割（調整控除前）",
+            f"floor({_yen(taxable)} × {_rate(bracket.rate)} − {_yen(bracket.deduction)})",
+            _yen(levy),
+        )
+    else:
+        yield Step("所得割（調整控除前）", "課税所得が 0 以下", "0")
+    if system.resident_tax_adjustments:
+        yield Step("調整控除", "人的控除差の合計をもとに算出", _minus(adjustment))
+    if system.resident_tax_reduction is not None:
+        yield Step(
+            f"減税（{system.resident_tax_reduction.name}）",
+            _reduction_formula(system.resident_tax_reduction.rate, system.resident_tax_reduction.cap, after_adjustment),
+            _minus(after_adjustment - after_reduction),
+        )
+    yield Step("均等割", "定額（減税の対象外）", _yen(per_capita))
+    yield Step("住民税", f"floor_100({_yen(after_reduction)}) + {_yen(per_capita)}", _yen(row.resident_tax))
+    _check("住民税", row.resident_tax, floor_to(after_reduction, 100) + per_capita)
+
+
+def _reduction_formula(rate: Decimal, cap: int, base: int) -> str:
+    if rate:
+        return f"min(floor({_yen(base)} × {_rate(rate)}), {_yen(cap)})"
+    return "定額（税額が足りなければ税額が限度）"
+
+
+def _check(label: str, expected: int, actual: int) -> None:
+    """表から再合成した値が `calculate_burden` の出力と一致することを確かめる。"""
+    if expected != actual:
+        raise ValueError(f"{label}の検算表が実装と一致しない: 実装 {expected:,} / 表 {actual:,}")
+
+
+def _case_steps(system: YearSystem, row: BurdenRow) -> list[Step]:
+    total_income = row.annual_income - row.salary_income_deduction
+    steps = [
+        *_social_insurance_steps(system, row),
+        *_income_tax_steps(system, row, total_income),
+        *_resident_tax_steps(system, row, total_income),
+        Step(
+            "総負担額",
+            f"{_yen(row.social_insurance_total)} + {_yen(row.income_tax)} + {_yen(row.resident_tax)}",
+            _yen(row.total_burden),
+        ),
+        Step("手取り額", f"{_yen(row.annual_income)} − {_yen(row.total_burden)}", _yen(row.take_home)),
+        Step(
+            "実効負担率",
+            f"{_yen(row.total_burden)} ÷ {_yen(row.annual_income)}",
+            f"{row.effective_burden_rate:.2%}",
+        ),
+    ]
+    return steps
+
+
+PREAMBLE = """# 検算ベクトル
+
+**このファイルは `make docs` が生成する。手で編集しない。**
+数値は実際の計算関数（[`src/japan_takehome/calculators/`](../src/japan_takehome/calculators/)）を
+呼んで作っているため、実装を直せばここも変わる。`make verify-generated` が乖離を検出する。
+
+再実装の突き合わせに使う。式の意味は [`formulas.md`](./formulas.md)、
+再実装の手順は [`reimplementation.md`](./reimplementation.md) を参照。
+
+条件は Issue #1 の固定条件（東京都・協会けんぽ・40 歳未満・正社員・扶養なし・配偶者なし・賞与なし）。
+`floor` は円未満切捨て、`floor_1000` は 1,000 円未満切捨て、`floor_100` は 100 円未満切捨て、
+`round` は円未満四捨五入を表す。
+
+**ここに載っているのは 8 件だけで、網羅ではない。**全 512 行の突き合わせには
+[`data/generated/burden_table.csv`](../data/generated/burden_table.csv) を使う。
+"""
+
+
+def build_markdown(system_data: SystemData) -> str:
+    """検算ベクトルの Markdown を組み立てる。"""
+    parts = [PREAMBLE]
+    for case in CASES:
+        system = system_data.for_year(case.year, DEFAULT_CONDITIONS.prefecture)
+        row = calculate_burden(system, case.income)
+        parts.append(f"\n## {case.year} 年・年収 {case.income // 10_000:,} 万円\n\n")
+        parts.append(f"{case.focus}。\n")
+        parts.append("\n| 項目 | 計算 | 値 |\n|---|---|---|\n")
+        parts.extend(f"| {step.item} | {step.formula} | {step.value} |\n" for step in _case_steps(system, row))
+    return "".join(parts)

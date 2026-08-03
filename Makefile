@@ -66,8 +66,13 @@ plot:  ## data/generated から graphs を再生成
 	@echo "📈 generate graphs"
 	@$(UV) run japan-takehome plot
 
+.PHONY: docs
+docs:  ## data/raw から docs/verification.md（検算ベクトル）を再生成
+	@echo "📝 generate verification vectors"
+	@$(UV) run japan-takehome docs
+
 .PHONY: build-all
-build-all: generate plot  ## データセットとグラフをまとめて再生成
+build-all: generate docs plot  ## データセット・検算ベクトル・グラフをまとめて再生成
 	@echo "✅ dataset and graphs regenerated"
 
 # 「計算結果はすべて自動生成する」を守るため、生データから作り直して**リポジトリに記録済みの
@@ -82,10 +87,14 @@ build-all: generate plot  ## データセットとグラフをまとめて再生
 #
 # グラフの PNG は matplotlib / freetype のビルド差で 1 バイト単位の差が出うるため対象外
 # （CI では警告として別ステップで見ている）。
+#
+# docs は人が書くものが大半なので、生成物のファイルだけを名指しで対象にする
+# （docs 全体を見ると、書きかけのドキュメントがあるだけで CI が落ちてしまう）。
+GENERATED_DOCS := docs/verification.md
 .PHONY: verify-generated
-verify-generated: generate  ## data/generated が data/raw から再現できることを検証
-	@git diff --exit-code -- data/generated \
-		|| { echo "❌ data/generated が古い。make generate の結果をコミットする"; exit 1; }
+verify-generated: generate docs  ## data/generated と検算ベクトルが data/raw から再現できることを検証
+	@git diff --exit-code -- data/generated $(GENERATED_DOCS) \
+		|| { echo "❌ 生成物が古い。make generate && make docs の結果をコミットする"; exit 1; }
 	@untracked=$$(git ls-files --others --exclude-standard -- data/generated); \
 		[ -z "$$untracked" ] \
 		|| { echo "❌ data/generated に未追跡の成果物がある:"; echo "$$untracked" | sed 's/^/   /'; exit 1; }
