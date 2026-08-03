@@ -26,6 +26,8 @@
 - データセット: [`data/generated/burden_table.csv`](data/generated/burden_table.csv) /
   [`burden_table.parquet`](data/generated/burden_table.parquet)（列の定義は
   [`docs/dataset-columns.md`](docs/dataset-columns.md)）
+- 制度データ（JSON）: [`data/generated/system.json`](data/generated/system.json)（別実装が計算に使う形。
+  スキーマは [`docs/json-schema.md`](docs/json-schema.md)）
 - 標準報酬月額表（参考）: [`data/generated/remuneration_grades_expanded.csv`](data/generated/remuneration_grades_expanded.csv)
 - グラフ: [`graphs/`](graphs/)
   - `effective_burden_rate_trend.png` … 年収帯別の実効負担率の推移
@@ -47,11 +49,13 @@
 
 ```bash
 make sync       # 依存を同期
-make generate   # data/raw → data/generated を再生成
-make plot       # data/generated → graphs を再生成
+make generate     # data/raw → data/generated を再生成
+make export-json  # data/raw → data/generated/system.json を再生成
+make docs         # data/raw → docs/verification.md（検算ベクトル）を再生成
+make plot         # data/generated → graphs を再生成
 ```
 
-`make build-all` で `generate` と `plot` をまとめて実行できる。
+`make build-all` で上記の生成をまとめて実行できる。
 同じ `data/raw` からは常に同じ成果物が出る（CI が再生成して差分の有無を検証している）。
 
 ## 開発
@@ -60,7 +64,7 @@ make plot       # data/generated → graphs を再生成
 make check      # ruff（lint / format）+ mypy
 make fix        # 自動修正
 make test       # pytest
-make ci         # check + test + data/generated の再現性（CI が fail 条件として見る範囲）
+make ci         # check + test + 生成物の再現性（CI が fail 条件として見る範囲）
 ```
 
 ## ディレクトリ構成
@@ -94,6 +98,7 @@ japan-takehome/
 | [`docs/reimplementation.md`](docs/reimplementation.md) | 他言語で計算ロジックを再実装するときの入口 |
 | [`docs/raw-schema.md`](docs/raw-schema.md) | `data/raw` の各 CSV の列定義 |
 | [`docs/verification.md`](docs/verification.md) | 検算ベクトル（**自動生成**・`make docs`） |
+| [`docs/json-schema.md`](docs/json-schema.md) | `data/generated/system.json` のスキーマ |
 | [`docs/data-sources.md`](docs/data-sources.md) | データ出典・取得日・利用条件 |
 | [`docs/changelog-system.md`](docs/changelog-system.md) | 制度変更履歴 |
 | [`docs/dataset-columns.md`](docs/dataset-columns.md) | 生成データセットの列定義 |

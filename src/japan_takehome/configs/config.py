@@ -60,5 +60,10 @@ class Paths:
     def burden_table_parquet(self) -> Path:
         return self.generated_dir / "burden_table.parquet"
 
+    @property
+    def system_json(self) -> Path:
+        """制度データの JSON（別実装へ渡す形）。"""
+        return self.generated_dir / "system.json"
+
 
 paths = Paths()

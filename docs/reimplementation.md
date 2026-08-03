@@ -9,7 +9,8 @@
 | 順 | ドキュメント | 何が書いてあるか |
 |---|---|---|
 | 1 | このファイル | 入出力の型・適合性テストの手順 |
-| 2 | [`raw-schema.md`](./raw-schema.md) | `data/raw` の各 CSV の列定義（入力の形） |
+| 2 | [`json-schema.md`](./json-schema.md) | `system.json` の構造（**別実装が読むのはこれ**） |
+| 2' | [`raw-schema.md`](./raw-schema.md) | `data/raw` の各 CSV の列定義（元データを直接読む場合） |
 | 3 | [`formulas.md`](./formulas.md) | 適用順序・計算式・端数処理・エッジケース |
 | 4 | [`verification.md`](./verification.md) | 中間値まで含む検算ベクトル（8 件） |
 | 5 | [`dataset-columns.md`](./dataset-columns.md) | 出力列の英名と和名の対応 |
@@ -89,9 +90,10 @@ calculate(制度パラメータ一式, 年収, 条件) → 負担の内訳
 
 ## 制度データの取得
 
-現時点で配布しているのは CSV / Parquet（GitHub Release に添付）。
-JSON エクスポートは Issue #32 で対応する。
+計算に使うのは [`data/generated/system.json`](../data/generated/system.json)。
+`data/raw` の CSV を年で引ける形へ整形したもので、スキーマは [`json-schema.md`](./json-schema.md)。
+CSV / Parquet / JSON はいずれも GitHub Release に添付している。
 
-フロントエンドへ静的配信する場合は、このリポジトリを checkout して
-`data/raw` を JSON へ変換する構成を想定している。`data/raw` が唯一の入力なので、
-そこだけを取り込めば計算に必要なものはすべて揃う。
+フロントエンドへ静的配信する場合は、このリポジトリを checkout して `system.json` を
+そのまま置けばよい。**整形処理を利用側に持たせない**のは、こちらで CSV の列を変えたときに
+向こうが黙って壊れるのを防ぐため。
