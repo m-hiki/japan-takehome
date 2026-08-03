@@ -99,7 +99,7 @@
 | キー | ある年 |
 |---|---|
 | `long_term_care` | 2000 年〜（介護保険の創設） |
-| `special_income_tax` | 2013〜2037 年（復興特別所得税） |
+| `special_income_tax` | 2013 年〜（復興特別所得税。2027 年からは防衛特別所得税との 2 件配列） |
 | `child_care_support` | 2026 年〜（子ども・子育て支援金） |
 | `income_tax_reduction` / `resident_tax_reduction` | 減税措置があった年のみ |
 

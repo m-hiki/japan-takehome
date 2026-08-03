@@ -36,6 +36,8 @@
 | 総務省 | これまでの個人住民税の主な改正について（令和 3 年度第 1 回 資料 3） | <https://www.soumu.go.jp/main_content/000767350.pdf> | 均等割の税率改正の推移、所得割の税率の推移、税源移譲 | 2026-07-28 |
 | 総務省 | 地方税制度｜個人住民税 | <https://www.soumu.go.jp/main_sosiki/jichi_zeisei/czaisei/czaisei_seido/150790_06.html> | 住民税の所得割・均等割・調整控除 | 2026-07-27 |
 | 横浜市 | 令和 7 年度税制改正（いわゆる年収の壁への対応）のよくある質問 | <https://www.city.yokohama.lg.jp/kurashi/koseki-zei-hoken/zeikin/y-shizei/kojin-shiminzei-kenminzei/r7kaiseisitumon.html> | 令和 7 年度改正後も住民税の基礎控除が 43 万円で据え置きであること（調整控除の人的控除差 5 万円が不変） | 2026-07-28 |
+| e-Gov 法令検索 | 我が国の防衛力の抜本的な強化等のために必要な財源の確保に関する特別措置法（**施行日 2027-01-01 の版**） | <https://laws.e-gov.go.jp/law/505AC0000000069> | 防衛特別所得税の課税の対象・課税標準・税率・端数計算（5 条の 5 / 5 条の 8 / 5 条の 9 / 5 条の 22） | 2026-08-03 |
+| e-Gov 法令検索 | 東日本大震災からの復興のための施策を実施するために必要な財源の確保に関する特別措置法（**施行日 2027-01-01 の版**） | <https://laws.e-gov.go.jp/law/423AC0000000117> | 復興特別所得税の 1.1% への引下げと課税期間の延長（9 条・13 条） | 2026-08-03 |
 | e-Gov 法令検索 | 地方税法／地方税法施行令／地方税法施行規則 | <https://laws.e-gov.go.jp/> | 住民税の非課税限度額の級地区分（施行令 47 条の 3・施行規則 9 条の 21）。**時点指定は 2017-04-01 以降のみ** | 2026-08-03 |
 | 国立国会図書館 | 国会会議録検索システム API | <https://kokkai.ndl.go.jp/api/speech> | 級地区分の率の平成 18 年度時点での裏付け（衆議院財務金融委員会 平成 18 年 11 月 10 日） | 2026-08-03 |
 | 東京都主税局 | 個人住民税 | <https://www.tax.metro.tokyo.lg.jp/kazei/life/kojin_ju> | 東京都特別区の均等割・所得割 | 2026-07-27 |
@@ -61,7 +63,7 @@
 | `resident_tax_per_capita.csv` | 東京都主税局、総務省 |
 | `resident_tax_adjustment.csv` | 総務省、横浜市（令和 7 年度改正後も差が不変であること） |
 | `resident_tax_exemption.csv` | 総務省「これまでの個人住民税の主な改正について」（令和3年度第1回 資料3）p14 |
-| `special_income_tax.csv` | 国税庁 |
+| `special_income_tax.csv` | 国税庁／e-Gov 法令検索（2027 年以降の防衛特別所得税・復興特別所得税の引下げ） |
 | `workers_accident_rate.csv` | 厚生労働省 労働政策審議会「労災保険率の改定経過表」／厚生労働省「労災保険率表」 |
 | `child_care_contribution_rate.csv` | 年度ごとの政令（インターネット版官報）／厚生労働省「所管特別会計に関する情報開示」／こども家庭庁 |
 | `child_care_support_levy.csv` | 全国健康保険協会「令和8年度保険料額表」／こども家庭庁「子ども・子育て支援金制度について」 |

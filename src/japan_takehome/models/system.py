@@ -263,8 +263,17 @@ class ResidentTaxAdjustment(YearRecord):
 
 
 class SpecialIncomeTaxRate(YearRecord):
-    """復興特別所得税。税額 = 基準所得税額 × `rate`（2013〜2037 年）。"""
+    """所得税の付加税 1 種類。税額 = 基準所得税額 × `rate`。
 
+    **1 年に複数行ありうる。**2027 年（令和 9 年分）から防衛特別所得税 1% が加わり、
+    同時に復興特別所得税が 2.1% → 1.1% へ引き下げられて課税期間が令和 29 年分まで延びる。
+    どちらも課税標準は基準所得税額で、控除の規定はない。
+
+    合計額の端数計算は所得税と合わせて 100 円未満切捨て
+    （防衛財源確保法 5 条の 22 第 2 項が「これらの確定金額の合計額によって行い」と定める）。
+    """
+
+    name: str = Field(min_length=1, description="付加税の名称（復興特別所得税 / 防衛特別所得税）")
     rate: Decimal = Field(ge=0)
 
 
@@ -319,7 +328,7 @@ class YearSystem(BaseModel):
     resident_tax_per_capita: ResidentTaxPerCapita
     resident_tax_exemption: ResidentTaxExemption
     resident_tax_adjustments: tuple[ResidentTaxAdjustment, ...] = ()
-    special_income_tax: SpecialIncomeTaxRate | None = None
+    special_income_tax: tuple[SpecialIncomeTaxRate, ...] = ()
     income_tax_reduction: TaxReduction | None = None
     resident_tax_reduction: TaxReduction | None = None
 

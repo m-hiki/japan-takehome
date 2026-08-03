@@ -66,7 +66,9 @@ def _year_system(exported: dict[str, Any], year: int, prefecture: str, area_grad
     if "child_care_support" in entry:
         optional["child_care_support"] = ChildCareSupportLevy(year=year, source=SOURCE, **entry["child_care_support"])
     if "special_income_tax" in entry:
-        optional["special_income_tax"] = SpecialIncomeTaxRate(year=year, source=SOURCE, **entry["special_income_tax"])
+        optional["special_income_tax"] = tuple(
+            SpecialIncomeTaxRate(year=year, source=SOURCE, **rate) for rate in entry["special_income_tax"]
+        )
     for key in ("income_tax_reduction", "resident_tax_reduction"):
         if key in entry:
             optional[key] = TaxReduction(year=year, source=SOURCE, **entry[key])

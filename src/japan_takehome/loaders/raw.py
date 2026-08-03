@@ -165,7 +165,7 @@ class SystemData(BaseModel):
     resident_tax_per_capita: dict[int, ResidentTaxPerCapita]
     resident_tax_exemption: dict[tuple[int, int], ResidentTaxExemption]
     resident_tax_adjustments: dict[int, list[ResidentTaxAdjustment]]
-    special_income_tax: dict[int, SpecialIncomeTaxRate]
+    special_income_tax: dict[int, list[SpecialIncomeTaxRate]]
     income_tax_reduction: dict[int, TaxReduction]
     resident_tax_reduction: dict[int, TaxReduction]
 
@@ -309,7 +309,7 @@ class SystemData(BaseModel):
             resident_tax_per_capita=self.resident_tax_per_capita[year],
             resident_tax_exemption=self.exemption_for(year, conditions.area_grade),
             resident_tax_adjustments=tuple(self.resident_tax_adjustments.get(year, ())),
-            special_income_tax=self.special_income_tax.get(year),
+            special_income_tax=tuple(self.special_income_tax.get(year, ())),
             income_tax_reduction=self.income_tax_reduction.get(year),
             resident_tax_reduction=self.resident_tax_reduction.get(year),
         )
@@ -339,7 +339,7 @@ def load_system_data(raw_dir: Path) -> SystemData:
             _load(raw_dir / RESIDENT_TAX_EXEMPTION_FILE, ResidentTaxExemption)
         ),
         resident_tax_adjustments=_grouped_by_year(_load(raw_dir / RESIDENT_TAX_ADJUSTMENT_FILE, ResidentTaxAdjustment)),
-        special_income_tax=_by_year(_load(raw_dir / SPECIAL_INCOME_TAX_FILE, SpecialIncomeTaxRate)),
+        special_income_tax=_grouped_by_year(_load(raw_dir / SPECIAL_INCOME_TAX_FILE, SpecialIncomeTaxRate)),
         income_tax_reduction=_by_year(_load(raw_dir / INCOME_TAX_REDUCTION_FILE, TaxReduction)),
         resident_tax_reduction=_by_year(_load(raw_dir / RESIDENT_TAX_REDUCTION_FILE, TaxReduction)),
     )

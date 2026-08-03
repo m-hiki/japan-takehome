@@ -62,17 +62,26 @@ def apply_brackets(brackets: Sequence[IncomeTaxBracket], taxable_income: int) ->
     return yen_floor(Decimal(taxable_income) * bracket.rate - bracket.deduction)
 
 
+def calculate_surtax(surtaxes: Sequence[SpecialIncomeTaxRate], base_tax: int) -> int:
+    """付加税の合計（円未満切捨て）。
+
+    **率ごとに丸めず、合計してから丸める。**防衛財源確保法 5 条の 22 第 2 項が端数計算を
+    「これらの確定金額の合計額によって行い」と定めているため。付加税が 1 種類しかない年
+    （2013〜2026）は結果が変わらない。
+    """
+    return yen_floor(sum((Decimal(base_tax) * surtax.rate for surtax in surtaxes), Decimal(0)))
+
+
 def calculate_income_tax(
     brackets: Sequence[IncomeTaxBracket],
     taxable_income: int,
-    special_tax: SpecialIncomeTaxRate | None = None,
+    surtaxes: Sequence[SpecialIncomeTaxRate] = (),
     reduction: TaxReduction | None = None,
 ) -> int:
-    """所得税の年税額（復興特別所得税を含む・100 円未満切捨て）。
+    """所得税の年税額（付加税を含む・100 円未満切捨て）。
 
-    減税措置は算出税額から差し引き、その結果が基準所得税額になる。復興特別所得税は
-    基準所得税額に課されるため、減税は復興特別所得税にも波及する。
+    減税措置は算出税額から差し引き、その結果が基準所得税額になる。付加税（復興特別所得税・
+    防衛特別所得税）はいずれも基準所得税額に課されるため、減税は付加税にも波及する。
     """
     base_tax = reduction_module.apply(apply_brackets(brackets, taxable_income), reduction)
-    surtax = yen_floor(Decimal(base_tax) * special_tax.rate) if special_tax is not None else 0
-    return floor_to(base_tax + surtax, INCOME_TAX_UNIT)
+    return floor_to(base_tax + calculate_surtax(surtaxes, base_tax), INCOME_TAX_UNIT)
