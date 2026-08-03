@@ -86,6 +86,11 @@ def _rate(value: Decimal) -> str:
     return f"{(value * 100).normalize():f}%"
 
 
+def _exact(value: Decimal) -> str:
+    """十進のまま桁を落とさずに出す（丸めない）。末尾の 0 だけ落とす。"""
+    return f"{value.normalize():f}"
+
+
 def _social_insurance_steps(system: YearSystem, row: BurdenRow) -> Iterator[Step]:
     health = system.health_insurance
     pension = system.pension
@@ -165,7 +170,7 @@ def _income_tax_steps(system: YearSystem, row: BurdenRow, total_income: int) -> 
     else:
         # 率ごとには丸めない（合計してから円未満切捨て）ので、内訳は端数を残したまま見せる。
         for rate in rates:
-            yield Step(rate.name, f"{_yen(base_tax)} × {_rate(rate.rate)}", f"{Decimal(base_tax) * rate.rate:.2f}")
+            yield Step(rate.name, f"{_yen(base_tax)} × {_rate(rate.rate)}", _exact(Decimal(base_tax) * rate.rate))
         yield Step("付加税の合計", "内訳を合計してから円未満切捨て", _yen(surtax))
     yield Step("所得税", f"floor_100({_yen(base_tax)} + {_yen(surtax)})", _yen(row.income_tax))
     _check("所得税", row.income_tax, floor_to(base_tax + surtax, 100))
