@@ -57,7 +57,7 @@ def build_rows(system_data: SystemData, conditions: Conditions = DEFAULT_CONDITI
 
     rows: list[BurdenRow] = []
     for year in years:
-        system = system_data.for_year(year, conditions.prefecture)
+        system = system_data.for_year(year, conditions)
         rows.extend(calculate_burden(system, income, conditions) for income in TARGET_INCOMES)
     return rows
 

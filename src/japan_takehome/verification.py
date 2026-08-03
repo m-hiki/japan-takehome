@@ -19,6 +19,7 @@ from japan_takehome.calculators.resident_tax import (
     calculate_adjustment_deduction,
     calculate_income_levy,
     is_exempt,
+    is_income_levy_exempt,
 )
 from japan_takehome.calculators.rounding import floor_to, yen_floor
 from japan_takehome.calculators.takehome import calculate_burden
@@ -31,11 +32,16 @@ from japan_takehome.models.system import YearSystem
 
 @dataclass(frozen=True)
 class Case:
-    """検算ベクトル 1 件。年と年収、そしてこの例で確認できる分岐。"""
+    """検算ベクトル 1 件。
+
+    `focus` はこの例で確認できる分岐、`area_grade` は生活保護基準の級地区分（既定は
+    東京都特別区の 1）。級地は住民税の均等割の非課税限度額にだけ効く。
+    """
 
     year: int
     income: int
     focus: str
+    area_grade: int = 1
 
 
 CASES: tuple[Case, ...] = (
@@ -47,6 +53,12 @@ CASES: tuple[Case, ...] = (
     Case(2026, 1_000_000, "住民税が全額非課税になる帯（合計所得金額が非課税限度額以下）・最低等級"),
     Case(2026, 1_200_000, "均等割のみ課税の帯（所得割が 0 でも均等割は残る）・子ども・子育て支援金"),
     Case(2026, 20_000_000, "標準報酬月額が健康保険・厚生年金とも最高等級で頭打ち（上限額が両者で違う）"),
+    Case(
+        2019,
+        1_000_000,
+        "2 級地では均等割だけが課される（均等割の限度額は超えたが所得割の限度額は超えていない帯）",
+        area_grade=2,
+    ),
 )
 """検算ベクトルに載せる組み合わせ。**それぞれ違う分岐を通る**ものを選んである。"""
 
@@ -167,13 +179,23 @@ def _resident_tax_steps(system: YearSystem, row: BurdenRow, total_income: int) -
 
     verdict = "非課税（以下）" if is_exempt(exemption, total_income) else "課税（超）"
     yield Step(
-        "非課税限度額の判定",
-        f"合計所得金額 {_yen(total_income)} と限度額 {_yen(exemption.total_income_limit)} を比べる",
+        f"均等割の非課税限度額の判定（{exemption.area_grade} 級地）",
+        f"合計所得金額 {_yen(total_income)} と限度額 {_yen(exemption.per_capita_limit)} を比べる",
         verdict,
     )
     if is_exempt(exemption, total_income):
         yield Step("住民税", "均等割も所得割も課さない", "0")
         _check("住民税", row.resident_tax, 0)
+        return
+    yield Step(
+        "所得割の非課税限度額の判定",
+        f"合計所得金額 {_yen(total_income)} と限度額 {_yen(exemption.income_levy_limit)} を比べる"
+        "（級地による差はない）",
+        "非課税（以下）" if is_income_levy_exempt(exemption, total_income) else "課税（超）",
+    )
+    if is_income_levy_exempt(exemption, total_income):
+        yield Step("住民税", f"均等割のみ {_yen(per_capita)}", _yen(row.resident_tax))
+        _check("住民税", row.resident_tax, per_capita)
         return
 
     yield Step("基礎控除（住民税）", "所得税とは別の額", _yen(basic.resident_tax))
@@ -247,11 +269,12 @@ PREAMBLE = """# 検算ベクトル
 再実装の突き合わせに使う。式の意味は [`formulas.md`](./formulas.md)、
 再実装の手順は [`reimplementation.md`](./reimplementation.md) を参照。
 
-条件は Issue #1 の固定条件（東京都・協会けんぽ・40 歳未満・正社員・扶養なし・配偶者なし・賞与なし）。
+条件は Issue #1 の固定条件（東京都特別区・1 級地・協会けんぽ・40 歳未満・正社員・扶養なし・配偶者なし・賞与なし）。
+見出しに級地が書いてあるものだけ、その級地に読み替える。
 `floor` は円未満切捨て、`floor_1000` は 1,000 円未満切捨て、`floor_100` は 100 円未満切捨て、
 `round` は円未満四捨五入を表す。
 
-**ここに載っているのは 8 件だけで、網羅ではない。**全 512 行の突き合わせには
+**ここに載っているのは 9 件だけで、網羅ではない。**全 512 行の突き合わせには
 [`data/generated/burden_table.csv`](../data/generated/burden_table.csv) を使う。
 """
 
@@ -260,9 +283,11 @@ def build_markdown(system_data: SystemData) -> str:
     """検算ベクトルの Markdown を組み立てる。"""
     parts = [PREAMBLE]
     for case in CASES:
-        system = system_data.for_year(case.year, DEFAULT_CONDITIONS.prefecture)
-        row = calculate_burden(system, case.income)
-        parts.append(f"\n## {case.year} 年・年収 {case.income // 10_000:,} 万円\n\n")
+        conditions = DEFAULT_CONDITIONS.model_copy(update={"area_grade": case.area_grade})
+        system = system_data.for_year(case.year, conditions)
+        row = calculate_burden(system, case.income, conditions)
+        suffix = "" if case.area_grade == 1 else f"・{case.area_grade} 級地"
+        parts.append(f"\n## {case.year} 年・年収 {case.income // 10_000:,} 万円{suffix}\n\n")
         parts.append(f"{case.focus}。\n")
         parts.append("\n| 項目 | 計算 | 値 |\n|---|---|---|\n")
         parts.extend(f"| {step.item} | {step.formula} | {step.value} |\n" for step in _case_steps(system, row))

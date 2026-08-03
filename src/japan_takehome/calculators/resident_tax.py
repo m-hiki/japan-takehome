@@ -64,8 +64,21 @@ def calculate_adjustment_deduction(adjustments: Sequence[ResidentTaxAdjustment],
 
 
 def is_exempt(exemption: ResidentTaxExemption, total_income: int) -> bool:
-    """非課税限度額の判定。合計所得金額が限度額**以下**なら均等割も所得割も課さない。"""
-    return total_income <= exemption.total_income_limit
+    """全額非課税の判定。合計所得金額が**均等割の**限度額以下なら均等割も所得割も課さない。
+
+    均等割の限度額は所得割の限度額以下（級地の率が掛かるのは均等割だけ）なので、
+    ここを通れば所得割も必ず非課税になる。
+    """
+    return total_income <= exemption.per_capita_limit
+
+
+def is_income_levy_exempt(exemption: ResidentTaxExemption, total_income: int) -> bool:
+    """所得割だけが非課税になるかの判定。
+
+    **2・3 級地では均等割の限度額のほうが低い**ため、「均等割は課されるが所得割は非課税」
+    という帯ができる（1 級地では両者が同額なのでこの帯は存在しない）。
+    """
+    return total_income <= exemption.income_levy_limit
 
 
 def calculate_resident_tax(
@@ -79,14 +92,20 @@ def calculate_resident_tax(
 ) -> int:
     """住民税の年税額（所得割 + 均等割）。
 
-    判定は 2 段階。まず**合計所得金額**が非課税限度額以下なら全額非課税。超えていれば
-    所得割を計算し、**所得割が 0 でも均等割は課される**（「均等割のみ課税」の帯）。
+    判定は 3 段階。
 
-    この帯は給与収入 110 万円前後から始まる（令和 8 年度分の場合）。所得控除で課税所得が
-    0 になっても、合計所得金額が限度額を超えていれば均等割 5,000 円が残る。
+    1. 合計所得金額が**均等割の**限度額以下 → 全額非課税
+    2. 均等割の限度額は超えたが**所得割の**限度額以下 → 均等割のみ（2・3 級地でのみ起きる）
+    3. どちらも超えている → 所得割を計算して均等割を足す
+
+    3 に入っても**所得割が 0 で均等割だけ残る**ことがある（所得控除で課税所得が 0 になる場合）。
+    1 級地ではこちらが「均等割のみ課税」の帯で、給与収入 110 万円前後から始まる（令和 8 年度分）。
     """
     if is_exempt(exemption, total_income):
         return 0
+    if is_income_levy_exempt(exemption, total_income):
+        # 均等割の限度額は超えたが所得割の限度額は超えていない帯（2・3 級地のみ）。
+        return per_capita.per_capita
     levy = calculate_income_levy(brackets, taxable_income)
     levy = max(levy - calculate_adjustment_deduction(adjustments, taxable_income), 0)
     # 減税措置は所得割からのみ控除する（均等割は対象外）。

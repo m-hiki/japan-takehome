@@ -56,7 +56,7 @@ def _grades(table: list[dict[str, Any]]) -> tuple[RemunerationGrade, ...]:
     return tuple(RemunerationGrade(**grade) for grade in table)
 
 
-def _year_system(exported: dict[str, Any], year: int, prefecture: str) -> YearSystem:
+def _year_system(exported: dict[str, Any], year: int, prefecture: str, area_grade: int = 1) -> YearSystem:
     """JSON の 1 年分から `YearSystem` を組み立てる（シミュレータがやることの再現）。"""
     entry = exported["years"][str(year)]
     health = entry["health_insurance"].get(prefecture) or entry["health_insurance"]["全国"]
@@ -94,7 +94,10 @@ def _year_system(exported: dict[str, Any], year: int, prefecture: str) -> YearSy
             year=year, source=SOURCE, per_capita=entry["resident_tax_per_capita"]
         ),
         resident_tax_exemption=ResidentTaxExemption(
-            year=year, source=SOURCE, total_income_limit=entry["resident_tax_exemption"]
+            year=year,
+            source=SOURCE,
+            area_grade=area_grade,
+            **entry["resident_tax_exemption"][str(area_grade)],
         ),
         resident_tax_adjustments=tuple(
             ResidentTaxAdjustment(year=year, source=SOURCE, **a) for a in entry["resident_tax_adjustments"]
@@ -152,7 +155,7 @@ class TestFormat:
         entry = exported["years"]["2025"]
 
         assert isinstance(entry["resident_tax_per_capita"], int)
-        assert isinstance(entry["resident_tax_exemption"], int)
+        assert all(isinstance(v, int) for limits in entry["resident_tax_exemption"].values() for v in limits.values())
         assert all(isinstance(b["income_tax"], int) for b in entry["basic_deduction"])
 
     def test_制度が存在しない年はキーごと無い(self, exported: dict[str, Any]) -> None:

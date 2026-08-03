@@ -27,9 +27,18 @@ def _per_capita(amount: int = 5_000) -> ResidentTaxPerCapita:
     return ResidentTaxPerCapita(year=2025, per_capita=amount, source=SOURCE)
 
 
-def _exemption(limit: int = 450_000) -> ResidentTaxExemption:
-    """非課税限度額（1 級地・単身は 45 万円）。"""
-    return ResidentTaxExemption(year=2025, total_income_limit=limit, source=SOURCE)
+def _exemption(limit: int = 450_000, area_grade: int = 1, income_levy_limit: int | None = None) -> ResidentTaxExemption:
+    """非課税限度額。既定は 1 級地・単身（均等割・所得割とも 45 万円）。
+
+    2・3 級地では均等割の限度額だけが下がるので、`income_levy_limit` を別に渡せるようにする。
+    """
+    return ResidentTaxExemption(
+        year=2025,
+        area_grade=area_grade,
+        per_capita_limit=limit,
+        income_levy_limit=income_levy_limit if income_levy_limit is not None else limit,
+        source=SOURCE,
+    )
 
 
 def _adjustments(*differences: int) -> list[ResidentTaxAdjustment]:
@@ -129,3 +138,39 @@ class TestResidentTax:
             calculate_resident_tax(_brackets(), _per_capita(5_000), _adjustments(50_000), _exemption(), 550_000, 0)
             == 5_000
         )
+
+
+class TestAreaGrade:
+    """級地区分（#48）。均等割の限度額だけが下がり、所得割の限度額は動かない。"""
+
+    def test_2級地では均等割のみ課税の帯ができる(self) -> None:
+        # 均等割 31.5 万円 < 合計所得 35 万円 ≦ 所得割 35 万円。所得割は非課税で均等割だけ残る。
+        exemption = _exemption(limit=315_000, area_grade=2, income_levy_limit=350_000)
+
+        tax = calculate_resident_tax(_brackets(), _per_capita(5_000), _adjustments(50_000), exemption, 350_000, 100_000)
+
+        assert tax == 5_000
+
+    def test_1級地では同じ所得で全額非課税になる(self) -> None:
+        # 級地だけを変えて比べる。1 級地は均等割の限度額が 35 万円なので合計所得 35 万円は「以下」。
+        exemption = _exemption(limit=350_000, area_grade=1, income_levy_limit=350_000)
+
+        tax = calculate_resident_tax(_brackets(), _per_capita(5_000), _adjustments(50_000), exemption, 350_000, 100_000)
+
+        assert tax == 0
+
+    def test_所得割の限度額を超えれば級地に関係なく所得割が出る(self) -> None:
+        # 均等割のみの帯を抜けたら、あとは級地に依存しない。
+        results = {
+            grade: calculate_resident_tax(
+                _brackets(),
+                _per_capita(5_000),
+                _adjustments(50_000),
+                _exemption(limit=450_000 - (grade - 1) * 35_000, area_grade=grade, income_levy_limit=450_000),
+                3_560_000,
+                2_408_000,
+            )
+            for grade in (1, 2, 3)
+        }
+
+        assert len(set(results.values())) == 1, results

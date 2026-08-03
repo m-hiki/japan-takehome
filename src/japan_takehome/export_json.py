@@ -107,7 +107,15 @@ def _year_entry(system_data: SystemData, year: int) -> dict[str, Any]:
             for b in sorted(system_data.resident_tax_brackets[year], key=_by_upper_bound)
         ],
         "resident_tax_per_capita": system_data.resident_tax_per_capita[year].per_capita,
-        "resident_tax_exemption": system_data.resident_tax_exemption[year].total_income_limit,
+        # 級地区分（1〜3）→ 限度額。均等割は級地で変わり、所得割は変わらない。
+        "resident_tax_exemption": {
+            str(grade): {
+                "per_capita_limit": exemption.per_capita_limit,
+                "income_levy_limit": exemption.income_levy_limit,
+            }
+            for (row_year, grade), exemption in sorted(system_data.resident_tax_exemption.items())
+            if row_year == year
+        },
         "resident_tax_adjustments": [
             {"deduction_type": a.deduction_type, "difference": a.difference}
             for a in sorted(system_data.resident_tax_adjustments.get(year, []), key=lambda a: a.deduction_type)
