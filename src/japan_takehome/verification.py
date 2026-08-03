@@ -32,13 +32,16 @@ from japan_takehome.models.system import YearSystem
 
 @dataclass(frozen=True)
 class Case:
-    """検算ベクトル 1 件。年と年収、そしてこの例で確認できる分岐。"""
+    """検算ベクトル 1 件。
+
+    `focus` はこの例で確認できる分岐、`area_grade` は生活保護基準の級地区分（既定は
+    東京都特別区の 1）。級地は住民税の均等割の非課税限度額にだけ効く。
+    """
 
     year: int
     income: int
     focus: str
     area_grade: int = 1
-    """生活保護基準の級地区分。既定は東京都特別区の 1。"""
 
 
 CASES: tuple[Case, ...] = (
