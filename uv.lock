@@ -189,7 +189,7 @@ wheels = [
 
 [[package]]
 name = "japan-takehome"
-version = "2026.8.1"
+version = "2026.8.2"
 source = { editable = "." }
 dependencies = [
     { name = "matplotlib" },
