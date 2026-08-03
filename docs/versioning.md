@@ -85,11 +85,11 @@ Git を使わずにデータセットを取得できるようにするため。�
 
 ```bash
 # 1. pyproject.toml の version を更新し、make export-json を回してからコミット
-# 2. 打つタグと一致することを確かめる
-make version          # → 2026.8.0
+# 2. タグ名を version から作る（手で打つと必ずずれる）
+version=$(make --silent version)
 # 3. タグを打つ
-git tag v2026.8.0
-git push origin v2026.8.0
+git tag "v$version"
+git push origin "v$version"
 # 4. release.yml が make ci を通してから Release を作る
 ```
 
