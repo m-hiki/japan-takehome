@@ -36,6 +36,8 @@
 | 総務省 | これまでの個人住民税の主な改正について（令和 3 年度第 1 回 資料 3） | <https://www.soumu.go.jp/main_content/000767350.pdf> | 均等割の税率改正の推移、所得割の税率の推移、税源移譲 | 2026-07-28 |
 | 総務省 | 地方税制度｜個人住民税 | <https://www.soumu.go.jp/main_sosiki/jichi_zeisei/czaisei/czaisei_seido/150790_06.html> | 住民税の所得割・均等割・調整控除 | 2026-07-27 |
 | 横浜市 | 令和 7 年度税制改正（いわゆる年収の壁への対応）のよくある質問 | <https://www.city.yokohama.lg.jp/kurashi/koseki-zei-hoken/zeikin/y-shizei/kojin-shiminzei-kenminzei/r7kaiseisitumon.html> | 令和 7 年度改正後も住民税の基礎控除が 43 万円で据え置きであること（調整控除の人的控除差 5 万円が不変） | 2026-07-28 |
+| e-Gov 法令検索 | 地方税法／地方税法施行令／地方税法施行規則 | <https://laws.e-gov.go.jp/> | 住民税の非課税限度額の級地区分（施行令 47 条の 3・施行規則 9 条の 21）。**時点指定は 2017-04-01 以降のみ** | 2026-08-03 |
+| 国立国会図書館 | 国会会議録検索システム API | <https://kokkai.ndl.go.jp/api/speech> | 級地区分の率の平成 18 年度時点での裏付け（衆議院財務金融委員会 平成 18 年 11 月 10 日） | 2026-08-03 |
 | 東京都主税局 | 個人住民税 | <https://www.tax.metro.tokyo.lg.jp/kazei/life/kojin_ju> | 東京都特別区の均等割・所得割 | 2026-07-27 |
 | 財務省 | 個人所得課税の税率等の推移 | <https://www.mof.go.jp/tax_policy/summary/income/033.pdf> | 税率構造の変遷の確認 | 2026-07-27 |
 
