@@ -658,12 +658,35 @@ class TestResidentTaxExemption:
     """住民税の非課税限度額（#11）。東京都特別区は 1 級地・単身で加算額なし。"""
 
     def test_対象期間の全年が欠けなく収録されている(self, system_data: SystemData) -> None:
-        assert sorted(system_data.resident_tax_exemption) == EXPECTED_YEARS
+        assert sorted({year for year, _ in system_data.resident_tax_exemption}) == EXPECTED_YEARS
+
+    def test_全年に3つの級地区分がある(self, system_data: SystemData) -> None:
+        by_year: dict[int, set[int]] = {}
+        for year, area_grade in system_data.resident_tax_exemption:
+            by_year.setdefault(year, set()).add(area_grade)
+
+        assert all(grades == {1, 2, 3} for grades in by_year.values())
 
     def test_令和3年度分から35万円が45万円になる(self, system_data: SystemData) -> None:
         # 給与所得控除の 10 万円引下げに伴う振替。年 N の行は年度 N+1 なので 2020 年から。
-        assert system_data.resident_tax_exemption[2019].total_income_limit == 350_000
-        assert system_data.resident_tax_exemption[2020].total_income_limit == 450_000
+        assert system_data.exemption_for(2019, 1).per_capita_limit == 350_000
+        assert system_data.exemption_for(2020, 1).per_capita_limit == 450_000
+
+    def test_級地の率は基本額にだけ掛かり10万円には掛からない(self, system_data: SystemData) -> None:
+        # 施行令 47 条の 3「乗じて得た金額に、十万円を加算」。(35万+10万)×率 ではない。
+        limits = {grade: system_data.exemption_for(2026, grade).per_capita_limit for grade in (1, 2, 3)}
+
+        assert limits == {1: 450_000, 2: 415_000, 3: 380_000}
+
+    def test_所得割の限度額は級地で変わらない(self, system_data: SystemData) -> None:
+        # 地方税法附則第 3 条の 3 が 35 万円と直接定めており、級地の率も条例も入らない。
+        levy_limits = {system_data.exemption_for(2026, grade).income_levy_limit for grade in (1, 2, 3)}
+
+        assert levy_limits == {450_000}
+
+    def test_収録にない級地はValueErrorになる(self, system_data: SystemData) -> None:
+        with pytest.raises(ValueError, match="2026 年・4 級地の住民税の非課税限度額が未収録"):
+            system_data.exemption_for(2026, 4)
 
     def test_合計所得ベースなので給与収入の非課税ラインは年で動く(self, system_data: SystemData) -> None:
         # 限度額は合計所得金額で持つため、給与所得控除が変われば給与収入ベースのラインも動く。
@@ -671,7 +694,7 @@ class TestResidentTaxExemption:
         lines = {}
         for year in (2019, 2020, 2025, 2026):
             system = system_data.for_year(year)
-            limit = system.resident_tax_exemption.total_income_limit
+            limit = system.resident_tax_exemption.per_capita_limit
             # 限度額ちょうどになる給与収入を探す（1 万円刻みで十分）。
             for income in range(900_000, 1_400_000, 10_000):
                 if income - calculate_salary_income_deduction(system.salary_deduction, income) > limit:

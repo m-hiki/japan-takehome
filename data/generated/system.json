@@ -29,6 +29,7 @@
     },
     "conditions": {
       "prefecture": "東京都",
+      "area_grade": 1,
       "health_insurance_provider": "協会けんぽ",
       "has_long_term_care_insurance": false,
       "employment_type": "正社員",
@@ -2637,7 +2638,20 @@
         }
       ],
       "resident_tax_per_capita": 4000,
-      "resident_tax_exemption": 350000,
+      "resident_tax_exemption": {
+        "1": {
+          "per_capita_limit": 350000,
+          "income_levy_limit": 350000
+        },
+        "2": {
+          "per_capita_limit": 315000,
+          "income_levy_limit": 350000
+        },
+        "3": {
+          "per_capita_limit": 280000,
+          "income_levy_limit": 350000
+        }
+      },
       "resident_tax_adjustments": [],
       "income_tax_reduction": {
         "name": "特別減税",
@@ -2761,7 +2775,20 @@
         }
       ],
       "resident_tax_per_capita": 4000,
-      "resident_tax_exemption": 350000,
+      "resident_tax_exemption": {
+        "1": {
+          "per_capita_limit": 350000,
+          "income_levy_limit": 350000
+        },
+        "2": {
+          "per_capita_limit": 315000,
+          "income_levy_limit": 350000
+        },
+        "3": {
+          "per_capita_limit": 280000,
+          "income_levy_limit": 350000
+        }
+      },
       "resident_tax_adjustments": [],
       "income_tax_reduction": {
         "name": "特別減税",
@@ -2879,7 +2906,20 @@
         }
       ],
       "resident_tax_per_capita": 4000,
-      "resident_tax_exemption": 350000,
+      "resident_tax_exemption": {
+        "1": {
+          "per_capita_limit": 350000,
+          "income_levy_limit": 350000
+        },
+        "2": {
+          "per_capita_limit": 315000,
+          "income_levy_limit": 350000
+        },
+        "3": {
+          "per_capita_limit": 280000,
+          "income_levy_limit": 350000
+        }
+      },
       "resident_tax_adjustments": [],
       "resident_tax_reduction": {
         "name": "特別減税",
@@ -2997,7 +3037,20 @@
         }
       ],
       "resident_tax_per_capita": 4000,
-      "resident_tax_exemption": 350000,
+      "resident_tax_exemption": {
+        "1": {
+          "per_capita_limit": 350000,
+          "income_levy_limit": 350000
+        },
+        "2": {
+          "per_capita_limit": 315000,
+          "income_levy_limit": 350000
+        },
+        "3": {
+          "per_capita_limit": 280000,
+          "income_levy_limit": 350000
+        }
+      },
       "resident_tax_adjustments": [],
       "income_tax_reduction": {
         "name": "特別減税",
@@ -3116,7 +3169,20 @@
         }
       ],
       "resident_tax_per_capita": 4000,
-      "resident_tax_exemption": 350000,
+      "resident_tax_exemption": {
+        "1": {
+          "per_capita_limit": 350000,
+          "income_levy_limit": 350000
+        },
+        "2": {
+          "per_capita_limit": 315000,
+          "income_levy_limit": 350000
+        },
+        "3": {
+          "per_capita_limit": 280000,
+          "income_levy_limit": 350000
+        }
+      },
       "resident_tax_adjustments": [],
       "income_tax_reduction": {
         "name": "定率減税",
@@ -3235,7 +3301,20 @@
         }
       ],
       "resident_tax_per_capita": 4000,
-      "resident_tax_exemption": 350000,
+      "resident_tax_exemption": {
+        "1": {
+          "per_capita_limit": 350000,
+          "income_levy_limit": 350000
+        },
+        "2": {
+          "per_capita_limit": 315000,
+          "income_levy_limit": 350000
+        },
+        "3": {
+          "per_capita_limit": 280000,
+          "income_levy_limit": 350000
+        }
+      },
       "resident_tax_adjustments": [],
       "long_term_care": {
         "total_rate": "0.0060",
@@ -3358,7 +3437,20 @@
         }
       ],
       "resident_tax_per_capita": 4000,
-      "resident_tax_exemption": 350000,
+      "resident_tax_exemption": {
+        "1": {
+          "per_capita_limit": 350000,
+          "income_levy_limit": 350000
+        },
+        "2": {
+          "per_capita_limit": 315000,
+          "income_levy_limit": 350000
+        },
+        "3": {
+          "per_capita_limit": 280000,
+          "income_levy_limit": 350000
+        }
+      },
       "resident_tax_adjustments": [],
       "long_term_care": {
         "total_rate": "0.0109",
@@ -3481,7 +3573,20 @@
         }
       ],
       "resident_tax_per_capita": 4000,
-      "resident_tax_exemption": 350000,
+      "resident_tax_exemption": {
+        "1": {
+          "per_capita_limit": 350000,
+          "income_levy_limit": 350000
+        },
+        "2": {
+          "per_capita_limit": 315000,
+          "income_levy_limit": 350000
+        },
+        "3": {
+          "per_capita_limit": 280000,
+          "income_levy_limit": 350000
+        }
+      },
       "resident_tax_adjustments": [],
       "long_term_care": {
         "total_rate": "0.0107",
@@ -3604,7 +3709,20 @@
         }
       ],
       "resident_tax_per_capita": 4000,
-      "resident_tax_exemption": 350000,
+      "resident_tax_exemption": {
+        "1": {
+          "per_capita_limit": 350000,
+          "income_levy_limit": 350000
+        },
+        "2": {
+          "per_capita_limit": 315000,
+          "income_levy_limit": 350000
+        },
+        "3": {
+          "per_capita_limit": 280000,
+          "income_levy_limit": 350000
+        }
+      },
       "resident_tax_adjustments": [],
       "long_term_care": {
         "total_rate": "0.0089",
@@ -3727,7 +3845,20 @@
         }
       ],
       "resident_tax_per_capita": 4000,
-      "resident_tax_exemption": 350000,
+      "resident_tax_exemption": {
+        "1": {
+          "per_capita_limit": 350000,
+          "income_levy_limit": 350000
+        },
+        "2": {
+          "per_capita_limit": 315000,
+          "income_levy_limit": 350000
+        },
+        "3": {
+          "per_capita_limit": 280000,
+          "income_levy_limit": 350000
+        }
+      },
       "resident_tax_adjustments": [],
       "long_term_care": {
         "total_rate": "0.0111",
@@ -3850,7 +3981,20 @@
         }
       ],
       "resident_tax_per_capita": 4000,
-      "resident_tax_exemption": 350000,
+      "resident_tax_exemption": {
+        "1": {
+          "per_capita_limit": 350000,
+          "income_levy_limit": 350000
+        },
+        "2": {
+          "per_capita_limit": 315000,
+          "income_levy_limit": 350000
+        },
+        "3": {
+          "per_capita_limit": 280000,
+          "income_levy_limit": 350000
+        }
+      },
       "resident_tax_adjustments": [],
       "long_term_care": {
         "total_rate": "0.0125",
@@ -3963,7 +4107,20 @@
         }
       ],
       "resident_tax_per_capita": 4000,
-      "resident_tax_exemption": 350000,
+      "resident_tax_exemption": {
+        "1": {
+          "per_capita_limit": 350000,
+          "income_levy_limit": 350000
+        },
+        "2": {
+          "per_capita_limit": 315000,
+          "income_levy_limit": 350000
+        },
+        "3": {
+          "per_capita_limit": 280000,
+          "income_levy_limit": 350000
+        }
+      },
       "resident_tax_adjustments": [
         {
           "deduction_type": "basic",
@@ -4085,7 +4242,20 @@
         }
       ],
       "resident_tax_per_capita": 4000,
-      "resident_tax_exemption": 350000,
+      "resident_tax_exemption": {
+        "1": {
+          "per_capita_limit": 350000,
+          "income_levy_limit": 350000
+        },
+        "2": {
+          "per_capita_limit": 315000,
+          "income_levy_limit": 350000
+        },
+        "3": {
+          "per_capita_limit": 280000,
+          "income_levy_limit": 350000
+        }
+      },
       "resident_tax_adjustments": [
         {
           "deduction_type": "basic",
@@ -4201,7 +4371,20 @@
         }
       ],
       "resident_tax_per_capita": 4000,
-      "resident_tax_exemption": 350000,
+      "resident_tax_exemption": {
+        "1": {
+          "per_capita_limit": 350000,
+          "income_levy_limit": 350000
+        },
+        "2": {
+          "per_capita_limit": 315000,
+          "income_levy_limit": 350000
+        },
+        "3": {
+          "per_capita_limit": 280000,
+          "income_levy_limit": 350000
+        }
+      },
       "resident_tax_adjustments": [
         {
           "deduction_type": "basic",
@@ -4317,7 +4500,20 @@
         }
       ],
       "resident_tax_per_capita": 4000,
-      "resident_tax_exemption": 350000,
+      "resident_tax_exemption": {
+        "1": {
+          "per_capita_limit": 350000,
+          "income_levy_limit": 350000
+        },
+        "2": {
+          "per_capita_limit": 315000,
+          "income_levy_limit": 350000
+        },
+        "3": {
+          "per_capita_limit": 280000,
+          "income_levy_limit": 350000
+        }
+      },
       "resident_tax_adjustments": [
         {
           "deduction_type": "basic",
@@ -4617,7 +4813,20 @@
         }
       ],
       "resident_tax_per_capita": 4000,
-      "resident_tax_exemption": 350000,
+      "resident_tax_exemption": {
+        "1": {
+          "per_capita_limit": 350000,
+          "income_levy_limit": 350000
+        },
+        "2": {
+          "per_capita_limit": 315000,
+          "income_levy_limit": 350000
+        },
+        "3": {
+          "per_capita_limit": 280000,
+          "income_levy_limit": 350000
+        }
+      },
       "resident_tax_adjustments": [
         {
           "deduction_type": "basic",
@@ -4917,7 +5126,20 @@
         }
       ],
       "resident_tax_per_capita": 4000,
-      "resident_tax_exemption": 350000,
+      "resident_tax_exemption": {
+        "1": {
+          "per_capita_limit": 350000,
+          "income_levy_limit": 350000
+        },
+        "2": {
+          "per_capita_limit": 315000,
+          "income_levy_limit": 350000
+        },
+        "3": {
+          "per_capita_limit": 280000,
+          "income_levy_limit": 350000
+        }
+      },
       "resident_tax_adjustments": [
         {
           "deduction_type": "basic",
@@ -5217,7 +5439,20 @@
         }
       ],
       "resident_tax_per_capita": 4000,
-      "resident_tax_exemption": 350000,
+      "resident_tax_exemption": {
+        "1": {
+          "per_capita_limit": 350000,
+          "income_levy_limit": 350000
+        },
+        "2": {
+          "per_capita_limit": 315000,
+          "income_levy_limit": 350000
+        },
+        "3": {
+          "per_capita_limit": 280000,
+          "income_levy_limit": 350000
+        }
+      },
       "resident_tax_adjustments": [
         {
           "deduction_type": "basic",
@@ -5522,7 +5757,20 @@
         }
       ],
       "resident_tax_per_capita": 5000,
-      "resident_tax_exemption": 350000,
+      "resident_tax_exemption": {
+        "1": {
+          "per_capita_limit": 350000,
+          "income_levy_limit": 350000
+        },
+        "2": {
+          "per_capita_limit": 315000,
+          "income_levy_limit": 350000
+        },
+        "3": {
+          "per_capita_limit": 280000,
+          "income_levy_limit": 350000
+        }
+      },
       "resident_tax_adjustments": [
         {
           "deduction_type": "basic",
@@ -5830,7 +6078,20 @@
         }
       ],
       "resident_tax_per_capita": 5000,
-      "resident_tax_exemption": 350000,
+      "resident_tax_exemption": {
+        "1": {
+          "per_capita_limit": 350000,
+          "income_levy_limit": 350000
+        },
+        "2": {
+          "per_capita_limit": 315000,
+          "income_levy_limit": 350000
+        },
+        "3": {
+          "per_capita_limit": 280000,
+          "income_levy_limit": 350000
+        }
+      },
       "resident_tax_adjustments": [
         {
           "deduction_type": "basic",
@@ -6143,7 +6404,20 @@
         }
       ],
       "resident_tax_per_capita": 5000,
-      "resident_tax_exemption": 350000,
+      "resident_tax_exemption": {
+        "1": {
+          "per_capita_limit": 350000,
+          "income_levy_limit": 350000
+        },
+        "2": {
+          "per_capita_limit": 315000,
+          "income_levy_limit": 350000
+        },
+        "3": {
+          "per_capita_limit": 280000,
+          "income_levy_limit": 350000
+        }
+      },
       "resident_tax_adjustments": [
         {
           "deduction_type": "basic",
@@ -6456,7 +6730,20 @@
         }
       ],
       "resident_tax_per_capita": 5000,
-      "resident_tax_exemption": 350000,
+      "resident_tax_exemption": {
+        "1": {
+          "per_capita_limit": 350000,
+          "income_levy_limit": 350000
+        },
+        "2": {
+          "per_capita_limit": 315000,
+          "income_levy_limit": 350000
+        },
+        "3": {
+          "per_capita_limit": 280000,
+          "income_levy_limit": 350000
+        }
+      },
       "resident_tax_adjustments": [
         {
           "deduction_type": "basic",
@@ -6764,7 +7051,20 @@
         }
       ],
       "resident_tax_per_capita": 5000,
-      "resident_tax_exemption": 350000,
+      "resident_tax_exemption": {
+        "1": {
+          "per_capita_limit": 350000,
+          "income_levy_limit": 350000
+        },
+        "2": {
+          "per_capita_limit": 315000,
+          "income_levy_limit": 350000
+        },
+        "3": {
+          "per_capita_limit": 280000,
+          "income_levy_limit": 350000
+        }
+      },
       "resident_tax_adjustments": [
         {
           "deduction_type": "basic",
@@ -7072,7 +7372,20 @@
         }
       ],
       "resident_tax_per_capita": 5000,
-      "resident_tax_exemption": 350000,
+      "resident_tax_exemption": {
+        "1": {
+          "per_capita_limit": 350000,
+          "income_levy_limit": 350000
+        },
+        "2": {
+          "per_capita_limit": 315000,
+          "income_levy_limit": 350000
+        },
+        "3": {
+          "per_capita_limit": 280000,
+          "income_levy_limit": 350000
+        }
+      },
       "resident_tax_adjustments": [
         {
           "deduction_type": "basic",
@@ -7380,7 +7693,20 @@
         }
       ],
       "resident_tax_per_capita": 5000,
-      "resident_tax_exemption": 350000,
+      "resident_tax_exemption": {
+        "1": {
+          "per_capita_limit": 350000,
+          "income_levy_limit": 350000
+        },
+        "2": {
+          "per_capita_limit": 315000,
+          "income_levy_limit": 350000
+        },
+        "3": {
+          "per_capita_limit": 280000,
+          "income_levy_limit": 350000
+        }
+      },
       "resident_tax_adjustments": [
         {
           "deduction_type": "basic",
@@ -7703,7 +8029,20 @@
         }
       ],
       "resident_tax_per_capita": 5000,
-      "resident_tax_exemption": 450000,
+      "resident_tax_exemption": {
+        "1": {
+          "per_capita_limit": 450000,
+          "income_levy_limit": 450000
+        },
+        "2": {
+          "per_capita_limit": 415000,
+          "income_levy_limit": 450000
+        },
+        "3": {
+          "per_capita_limit": 380000,
+          "income_levy_limit": 450000
+        }
+      },
       "resident_tax_adjustments": [
         {
           "deduction_type": "basic",
@@ -8026,7 +8365,20 @@
         }
       ],
       "resident_tax_per_capita": 5000,
-      "resident_tax_exemption": 450000,
+      "resident_tax_exemption": {
+        "1": {
+          "per_capita_limit": 450000,
+          "income_levy_limit": 450000
+        },
+        "2": {
+          "per_capita_limit": 415000,
+          "income_levy_limit": 450000
+        },
+        "3": {
+          "per_capita_limit": 380000,
+          "income_levy_limit": 450000
+        }
+      },
       "resident_tax_adjustments": [
         {
           "deduction_type": "basic",
@@ -8349,7 +8701,20 @@
         }
       ],
       "resident_tax_per_capita": 5000,
-      "resident_tax_exemption": 450000,
+      "resident_tax_exemption": {
+        "1": {
+          "per_capita_limit": 450000,
+          "income_levy_limit": 450000
+        },
+        "2": {
+          "per_capita_limit": 415000,
+          "income_levy_limit": 450000
+        },
+        "3": {
+          "per_capita_limit": 380000,
+          "income_levy_limit": 450000
+        }
+      },
       "resident_tax_adjustments": [
         {
           "deduction_type": "basic",
@@ -8672,7 +9037,20 @@
         }
       ],
       "resident_tax_per_capita": 5000,
-      "resident_tax_exemption": 450000,
+      "resident_tax_exemption": {
+        "1": {
+          "per_capita_limit": 450000,
+          "income_levy_limit": 450000
+        },
+        "2": {
+          "per_capita_limit": 415000,
+          "income_levy_limit": 450000
+        },
+        "3": {
+          "per_capita_limit": 380000,
+          "income_levy_limit": 450000
+        }
+      },
       "resident_tax_adjustments": [
         {
           "deduction_type": "basic",
@@ -9001,7 +9379,20 @@
         }
       ],
       "resident_tax_per_capita": 5000,
-      "resident_tax_exemption": 450000,
+      "resident_tax_exemption": {
+        "1": {
+          "per_capita_limit": 450000,
+          "income_levy_limit": 450000
+        },
+        "2": {
+          "per_capita_limit": 415000,
+          "income_levy_limit": 450000
+        },
+        "3": {
+          "per_capita_limit": 380000,
+          "income_levy_limit": 450000
+        }
+      },
       "resident_tax_adjustments": [
         {
           "deduction_type": "basic",
@@ -9350,7 +9741,20 @@
         }
       ],
       "resident_tax_per_capita": 5000,
-      "resident_tax_exemption": 450000,
+      "resident_tax_exemption": {
+        "1": {
+          "per_capita_limit": 450000,
+          "income_levy_limit": 450000
+        },
+        "2": {
+          "per_capita_limit": 415000,
+          "income_levy_limit": 450000
+        },
+        "3": {
+          "per_capita_limit": 380000,
+          "income_levy_limit": 450000
+        }
+      },
       "resident_tax_adjustments": [
         {
           "deduction_type": "basic",
@@ -9708,7 +10112,20 @@
         }
       ],
       "resident_tax_per_capita": 5000,
-      "resident_tax_exemption": 450000,
+      "resident_tax_exemption": {
+        "1": {
+          "per_capita_limit": 450000,
+          "income_levy_limit": 450000
+        },
+        "2": {
+          "per_capita_limit": 415000,
+          "income_levy_limit": 450000
+        },
+        "3": {
+          "per_capita_limit": 380000,
+          "income_levy_limit": 450000
+        }
+      },
       "resident_tax_adjustments": [
         {
           "deduction_type": "basic",

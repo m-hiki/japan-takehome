@@ -15,7 +15,10 @@ class Conditions(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    prefecture: str = Field(default="東京都", description="健康保険料率・住民税の基準となる都道府県")
+    prefecture: str = Field(default="東京都", description="健康保険料率の基準となる都道府県")
+    area_grade: int = Field(
+        default=1, ge=1, le=3, description="生活保護基準の級地区分（1〜3）。住民税の均等割の非課税限度額に効く"
+    )
     health_insurance_provider: str = Field(default="協会けんぽ", description="健康保険の保険者")
     has_long_term_care_insurance: bool = Field(default=False, description="介護保険第 2 号被保険者か（40 歳以上）")
     employment_type: str = Field(default="正社員", description="雇用形態")
@@ -29,7 +32,9 @@ class Conditions(BaseModel):
 
 
 DEFAULT_CONDITIONS: Final = Conditions()
-"""Issue #1 で固定された比較条件（東京都・協会けんぽ・40 歳未満・正社員・扶養なし・配偶者なし・賞与なし）。
+"""Issue #1 で固定された比較条件。
+
+東京都特別区（1 級地）・協会けんぽ・40 歳未満・正社員・扶養なし・配偶者なし・賞与なし。
 
 `business_type` は Issue #1 の条件表にはないが、労災保険料率が業種別のため事業主負担の計算に必要
 （Issue #12）。事務職を含む「その他の各種事業」を採る理由は `docs/assumptions.md` に記す。

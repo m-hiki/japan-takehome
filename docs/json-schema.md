@@ -88,7 +88,7 @@
 | `income_tax_brackets` | `[{upper_bound, rate, deduction}]` | 所得税の速算表 |
 | `resident_tax_brackets` | `[{upper_bound, rate, deduction}]` | 住民税所得割の速算表 |
 | `resident_tax_per_capita` | int | 均等割の年額 |
-| `resident_tax_exemption` | int | この額**以下**なら非課税となる合計所得金額 |
+| `resident_tax_exemption` | 級地（`"1"`〜`"3"`）→ `{per_capita_limit, income_levy_limit}` | 均等割は級地で変わり、所得割は変わらない |
 | `resident_tax_adjustments` | `[{deduction_type, difference}]` | 調整控除の基礎。**空配列なら調整控除なし** |
 
 速算表の配列は `upper_bound` の昇順で、**上限なし（`null`）の行が最後**に来る。

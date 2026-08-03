@@ -12,6 +12,7 @@ from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
+from japan_takehome.models.conditions import DEFAULT_CONDITIONS, Conditions
 from japan_takehome.models.system import (
     BasicDeductionBracket,
     ChildCareContributionRate,
@@ -124,6 +125,19 @@ def _by_year_and_prefecture(records: list[HealthInsuranceRate]) -> dict[tuple[in
     return indexed
 
 
+def _by_year_and_area_grade(records: list[ResidentTaxExemption]) -> dict[tuple[int, int], ResidentTaxExemption]:
+    """住民税の非課税限度額を `(年, 級地区分)` で引けるようにする。重複はエラーにする。"""
+    indexed: dict[tuple[int, int], ResidentTaxExemption] = {}
+    for record in records:
+        key = (record.year, record.area_grade)
+        if key in indexed:
+            raise ValueError(
+                f"ResidentTaxExemption に {record.year} 年・{record.area_grade} 級地のレコードが重複している"
+            )
+        indexed[key] = record
+    return indexed
+
+
 def _grouped_by_year[ModelT: YearRecord](records: list[ModelT]) -> dict[int, list[ModelT]]:
     """1 年に複数行を持つ表（速算表など）を年でまとめる。"""
     grouped: dict[int, list[ModelT]] = defaultdict(list)
@@ -149,7 +163,7 @@ class SystemData(BaseModel):
     income_tax_brackets: dict[int, list[IncomeTaxBracket]]
     resident_tax_brackets: dict[int, list[ResidentTaxBracket]]
     resident_tax_per_capita: dict[int, ResidentTaxPerCapita]
-    resident_tax_exemption: dict[int, ResidentTaxExemption]
+    resident_tax_exemption: dict[tuple[int, int], ResidentTaxExemption]
     resident_tax_adjustments: dict[int, list[ResidentTaxAdjustment]]
     special_income_tax: dict[int, SpecialIncomeTaxRate]
     income_tax_reduction: dict[int, TaxReduction]
@@ -240,14 +254,25 @@ class SystemData(BaseModel):
             raise ValueError(f"{year} 年・{prefecture} の健康保険料率が未収録")
         return rate
 
-    def for_year(self, year: int, prefecture: str = "東京都") -> YearSystem:
+    def exemption_for(self, year: int, area_grade: int) -> ResidentTaxExemption:
+        """住民税の非課税限度額を引く。級地区分は 1〜3。"""
+        exemption = self.resident_tax_exemption.get((year, area_grade))
+        if exemption is None:
+            raise ValueError(f"{year} 年・{area_grade} 級地の住民税の非課税限度額が未収録")
+        return exemption
+
+    def for_year(self, year: int, conditions: Conditions = DEFAULT_CONDITIONS) -> YearSystem:
         """1 年分の制度パラメータを組み立てる。
 
-        `prefecture` は健康保険料率の選択にだけ効く（他の制度は全国一律）。既定は Issue #1 の
-        固定条件に合わせて東京都。
+        地域によって変わる制度だけが `conditions` を見る。現在は都道府県（健康保険料率）と
+        級地区分（住民税の均等割の非課税限度額）の 2 つ。既定は Issue #1 の固定条件。
+
+        **条件の軸が増えても引数を増やさない**ため、個々の値ではなく `Conditions` を受け取る。
         """
         if not any(y == year for y, _ in self.health_insurance):
             raise ValueError(f"{year} 年の制度データが未収録: health_insurance_rate")
+        if not any(y == year for y, _ in self.resident_tax_exemption):
+            raise ValueError(f"{year} 年の制度データが未収録: resident_tax_exemption")
         missing = [
             name
             for name, table in (
@@ -260,7 +285,6 @@ class SystemData(BaseModel):
                 ("income_tax_brackets", self.income_tax_brackets),
                 ("resident_tax_brackets", self.resident_tax_brackets),
                 ("resident_tax_per_capita", self.resident_tax_per_capita),
-                ("resident_tax_exemption", self.resident_tax_exemption),
             )
             if year not in table
         ]
@@ -269,7 +293,7 @@ class SystemData(BaseModel):
 
         return YearSystem(
             year=year,
-            health_insurance=self.health_insurance_for(year, prefecture),
+            health_insurance=self.health_insurance_for(year, conditions.prefecture),
             pension=self.pension[year],
             employment_insurance=self.employment_insurance[year],
             workers_accident=self.workers_accident[year],
@@ -283,7 +307,7 @@ class SystemData(BaseModel):
             income_tax_brackets=tuple(self.income_tax_brackets[year]),
             resident_tax_brackets=tuple(self.resident_tax_brackets[year]),
             resident_tax_per_capita=self.resident_tax_per_capita[year],
-            resident_tax_exemption=self.resident_tax_exemption[year],
+            resident_tax_exemption=self.exemption_for(year, conditions.area_grade),
             resident_tax_adjustments=tuple(self.resident_tax_adjustments.get(year, ())),
             special_income_tax=self.special_income_tax.get(year),
             income_tax_reduction=self.income_tax_reduction.get(year),
@@ -311,7 +335,9 @@ def load_system_data(raw_dir: Path) -> SystemData:
         income_tax_brackets=_grouped_by_year(_load(raw_dir / INCOME_TAX_FILE, IncomeTaxBracket)),
         resident_tax_brackets=_grouped_by_year(_load(raw_dir / RESIDENT_TAX_BRACKET_FILE, ResidentTaxBracket)),
         resident_tax_per_capita=_by_year(_load(raw_dir / RESIDENT_TAX_PER_CAPITA_FILE, ResidentTaxPerCapita)),
-        resident_tax_exemption=_by_year(_load(raw_dir / RESIDENT_TAX_EXEMPTION_FILE, ResidentTaxExemption)),
+        resident_tax_exemption=_by_year_and_area_grade(
+            _load(raw_dir / RESIDENT_TAX_EXEMPTION_FILE, ResidentTaxExemption)
+        ),
         resident_tax_adjustments=_grouped_by_year(_load(raw_dir / RESIDENT_TAX_ADJUSTMENT_FILE, ResidentTaxAdjustment)),
         special_income_tax=_by_year(_load(raw_dir / SPECIAL_INCOME_TAX_FILE, SpecialIncomeTaxRate)),
         income_tax_reduction=_by_year(_load(raw_dir / INCOME_TAX_REDUCTION_FILE, TaxReduction)),
