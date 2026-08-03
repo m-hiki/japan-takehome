@@ -24,11 +24,21 @@ graphs/*.png
 | `loaders/` | `data/raw` の CSV を `models` へ写す。出典・スキーマの固定 | `models` |
 | `calculators/` | 税・社会保険・手取りの計算。**純粋関数のみ** | `models` |
 | `pipeline.py` | 全年 × 全年収帯を回して表を作り書き出す | `loaders` `calculators` `models` |
+| `export_json.py` | 制度データを JSON へ整形して書き出す | `loaders` `models` |
+| `verification.py` | 検算ベクトル（Markdown）を計算関数から組み立てて書き出す | `loaders` `calculators` |
 | `graphs.py` | 生成データセットから PNG を描く | 生成 CSV のみ |
-| `main.py` | typer CLI（`generate` / `plot`） | 上記すべて |
+| `cli.py` | typer CLI。**パスを渡して呼びログを出すだけ** | 上記すべて |
+| `__main__.py` | `python -m japan_takehome` の入口。`cli.app` を呼ぶ 3 行 | `cli` |
 | `configs/` | 入出力パス、ロガー | なし |
 
 ## 設計上の約束
+
+### CLI は薄く保つ
+
+コマンドの中身は各モジュールが持ち、`cli.py` は**パスを渡してユースケースを呼び、
+結果をログに出すだけ**にする。ファイル I/O が CLI へ漏れると、テストから書き出しを
+確かめるのに CLI を経由するはめになる。
+[`test/unit/test_cli.py`](../test/unit/test_cli.py) がモジュール単体で書き出せることを固定する。
 
 ### 生データは正規化して持つ
 

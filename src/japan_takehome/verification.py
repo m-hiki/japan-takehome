@@ -10,6 +10,7 @@
 from collections.abc import Iterator
 from dataclasses import dataclass
 from decimal import Decimal
+from pathlib import Path
 
 from japan_takehome.calculators import reduction as reduction_module
 from japan_takehome.calculators.brackets import find_by_upper_bound
@@ -21,7 +22,8 @@ from japan_takehome.calculators.resident_tax import (
 )
 from japan_takehome.calculators.rounding import floor_to, yen_floor
 from japan_takehome.calculators.takehome import calculate_burden
-from japan_takehome.loaders.raw import SystemData
+from japan_takehome.configs.log import logger
+from japan_takehome.loaders.raw import SystemData, load_system_data
 from japan_takehome.models.conditions import DEFAULT_CONDITIONS
 from japan_takehome.models.result import BurdenRow
 from japan_takehome.models.system import YearSystem
@@ -265,3 +267,11 @@ def build_markdown(system_data: SystemData) -> str:
         parts.append("\n| 項目 | 計算 | 値 |\n|---|---|---|\n")
         parts.extend(f"| {step.item} | {step.formula} | {step.value} |\n" for step in _case_steps(system, row))
     return "".join(parts)
+
+
+def generate(raw_dir: Path, output_path: Path) -> int:
+    """検算ベクトルを生成して書き出す。件数を返す。"""
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(build_markdown(load_system_data(raw_dir)), encoding="utf-8")
+    logger.info("生成: %s（%d 件）", output_path, len(CASES))
+    return len(CASES)
