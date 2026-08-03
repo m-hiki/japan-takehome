@@ -1,0 +1,82 @@
+"""CLI の検査。
+
+コマンドの中身（計算・書き出し）は各モジュールのテストで見ているので、ここでは
+**入口が壊れていないこと**と**コマンドが薄いこと**だけを固定する。
+"""
+
+import json
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from japan_takehome import export_json, verification
+from japan_takehome.cli import app
+from japan_takehome.loaders.raw import SystemData
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+runner = CliRunner()
+
+
+def test_entry_pointがcliのappを指している() -> None:
+    """`pyproject.toml` の entry point がモジュール改名に追従していることを確かめる。"""
+    with (REPO_ROOT / "pyproject.toml").open("rb") as handle:
+        scripts = tomllib.load(handle)["project"]["scripts"]
+
+    assert scripts["japan-takehome"] == "japan_takehome.cli:app"
+
+
+def test_モジュールとして実行できる() -> None:
+    """`python -m japan_takehome` が動くこと（`__main__.py` の存在意義）。"""
+    result = subprocess.run(
+        [sys.executable, "-m", "japan_takehome", "--help"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "python -m japan_takehome" in result.stdout
+
+
+@pytest.mark.parametrize("command", ["generate", "export-json", "docs", "plot"])
+def test_各コマンドがヘルプを返す(command: str) -> None:
+    result = runner.invoke(app, [command, "--help"])
+
+    assert result.exit_code == 0, result.output
+
+
+def test_引数なしならヘルプを出して終わる() -> None:
+    # no_args_is_help=True。何も指定せずに実行して生成が走ってしまわないこと。
+    result = runner.invoke(app, [])
+
+    assert result.exit_code != 0
+    assert "Usage:" in result.output
+
+
+class TestWriteBelongsToModules:
+    """書き出しは CLI ではなくモジュール側が持つ。
+
+    CLI にファイル I/O が戻ると、テストから呼ぶのに CLI を経由するはめになる。
+    ここでは「モジュールだけを呼んで書き出せる」ことを実際に確かめる。
+    """
+
+    def test_検算ベクトルをモジュールだけで書き出せる(self, tmp_path: Path) -> None:
+        output = tmp_path / "nested" / "verification.md"
+
+        count = verification.generate(REPO_ROOT / "data" / "raw", output)
+
+        assert count == len(verification.CASES)
+        assert output.read_text(encoding="utf-8").startswith("# 検算ベクトル")
+
+    def test_JSONをモジュールだけで書き出せる(self, tmp_path: Path, system_data: SystemData) -> None:
+        output = tmp_path / "nested" / "system.json"
+
+        years = export_json.generate(REPO_ROOT / "data" / "raw", output, REPO_ROOT)
+
+        assert years == len(system_data.available_years)
+        assert json.loads(output.read_text(encoding="utf-8"))["meta"]["version"] == export_json.read_version(REPO_ROOT)

@@ -23,7 +23,7 @@ dependencies = [
 ]
 
 [project.scripts]
-japan-takehome = "japan_takehome.main:app"
+japan-takehome = "japan_takehome.cli:app"
 
 [dependency-groups]
 dev = [

@@ -20,7 +20,8 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from japan_takehome.loaders.raw import SystemData
+from japan_takehome.configs.log import logger
+from japan_takehome.loaders.raw import SystemData, load_system_data
 from japan_takehome.models.conditions import DEFAULT_CONDITIONS, TARGET_INCOMES
 from japan_takehome.models.system import Record, RemunerationTable, YearRecord
 
@@ -244,3 +245,17 @@ def build(system_data: SystemData, version: str) -> dict[str, Any]:
 def dump(system_data: SystemData, version: str) -> str:
     """JSON 文字列にする。差分を読めるように整形して書き出す。"""
     return json.dumps(build(system_data, version), ensure_ascii=False, indent=2, sort_keys=False) + "\n"
+
+
+def generate(raw_dir: Path, output_path: Path, root: Path) -> int:
+    """制度データを JSON へ書き出す。収録年数を返す。
+
+    `root` は `pyproject.toml` の場所（バージョンをメタ情報に入れるため）。
+    """
+    system_data = load_system_data(raw_dir)
+    version = read_version(root)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(dump(system_data, version), encoding="utf-8")
+    years = len(system_data.available_years)
+    logger.info("生成: %s（%d 年・v%s）", output_path, years, version)
+    return years

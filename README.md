@@ -77,11 +77,14 @@ japan-takehome/
 ├── docs/               # 要件・前提・計算式・出典・制度変更履歴
 ├── graphs/             # 自動生成されるグラフ（コミットする）
 ├── src/japan_takehome/
-│   ├── main.py         # typer CLI（generate / plot）
+│   ├── __main__.py     # python -m japan_takehome の入口
+│   ├── cli.py          # typer CLI（generate / export-json / docs / plot）
 │   ├── models/         # 制度パラメータ・計算結果の pydantic モデル
 │   ├── loaders/        # data/raw の読み込み
 │   ├── calculators/    # 税・社会保険・手取りの計算（純粋関数）
 │   ├── pipeline.py     # 全年 × 全年収帯 → data/generated
+│   ├── export_json.py  # data/raw → data/generated/system.json
+│   ├── verification.py # data/raw → docs/verification.md（検算ベクトル）
 │   └── graphs.py       # data/generated → graphs
 └── test/
 ```
