@@ -5,6 +5,8 @@
 """
 
 import json
+import os
+import re
 import subprocess
 import sys
 import tomllib
@@ -29,18 +31,30 @@ def test_entry_pointがcliのappを指している() -> None:
     assert scripts["japan-takehome"] == "japan_takehome.cli:app"
 
 
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
+"""rich の装飾。CI では色が有効になり、`python -m japan_takehome` が複数の span に分断される。"""
+
+
 def test_モジュールとして実行できる() -> None:
-    """`python -m japan_takehome` が動くこと（`__main__.py` の存在意義）。"""
+    """`python -m japan_takehome` が動くこと（`__main__.py` の存在意義）。
+
+    出力の照合には装飾を落としてから当てる。rich は `python ` / `-m` / ` japan_takehome` を
+    別々に装飾するため、色付きのままだと文字列がつながらない（CI で実際に落ちた）。
+    折り返し位置も端末幅で変わるので `COLUMNS` を固定する。
+    """
     result = subprocess.run(
         [sys.executable, "-m", "japan_takehome", "--help"],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
         check=False,
+        env={**os.environ, "COLUMNS": "200"},
     )
+    output = ANSI.sub("", result.stdout)
 
     assert result.returncode == 0, result.stderr
-    assert "python -m japan_takehome" in result.stdout
+    assert "python -m japan_takehome" in output
+    assert "export-json" in output
 
 
 @pytest.mark.parametrize("command", ["generate", "export-json", "docs", "plot"])
