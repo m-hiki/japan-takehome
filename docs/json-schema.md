@@ -99,11 +99,14 @@
 | キー | ある年 |
 |---|---|
 | `long_term_care` | 2000 年〜（介護保険の創設） |
-| `special_income_tax` | 2013〜2037 年（復興特別所得税） |
+| `special_income_tax` | 2013 年〜。**キーがある年は必ず配列**で、2013〜2026 年は 1 件（復興特別所得税）、2027 年〜は 2 件（復興特別所得税・防衛特別所得税） |
 | `child_care_support` | 2026 年〜（子ども・子育て支援金） |
 | `income_tax_reduction` / `resident_tax_reduction` | 減税措置があった年のみ |
 
 **キーが無い = その制度が存在しない**ので 0 として扱う。
+
+`special_income_tax` の各要素は `{name, rate}`。**率ごとには丸めず、
+`基準所得税額 × 各率` を合計してから円未満を切り捨てる**（[`formulas.md`](./formulas.md) の «税額»）。
 
 減税措置は定率と定額のどちらか一方。`rate` と `cap` が入っていれば定率
 （`min(floor(税額 × rate), cap)`）、`fixed` が入っていれば定額。

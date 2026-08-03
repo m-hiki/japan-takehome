@@ -84,7 +84,7 @@ class TestLoadSystemData:
             *(r for rows in system_data.resident_tax_brackets.values() for r in rows),
             *system_data.resident_tax_per_capita.values(),
             *(r for rows in system_data.resident_tax_adjustments.values() for r in rows),
-            *system_data.special_income_tax.values(),
+            *(r for rows in system_data.special_income_tax.values() for r in rows),
             *system_data.income_tax_reduction.values(),
             *system_data.resident_tax_reduction.values(),
         ]
@@ -288,12 +288,30 @@ class TestIncomeTax:
             # 控除額の転記を 1 円でも誤れば差が出るので、厳密な等号で固定する。
             assert after == before, f"{year} 年の {bracket.upper_bound:,} 円で不連続（{before:,} → {after:,}）"
 
-    def test_復興特別所得税は2013年以降すべて税率2_1パーセント(self, system_data: SystemData) -> None:
-        assert sorted(system_data.special_income_tax) == [y for y in EXPECTED_YEARS if y >= 2013]
-        assert {r.rate for r in system_data.special_income_tax.values()} == {Decimal("0.021")}
+    def test_復興特別所得税は2026年まで税率2_1パーセント(self, system_data: SystemData) -> None:
+        rates = {rate.rate for year, rows in system_data.special_income_tax.items() for rate in rows if year <= 2026}
+
+        assert sorted(y for y in system_data.special_income_tax if y <= 2026) == [
+            y for y in EXPECTED_YEARS if y >= 2013
+        ]
+        assert rates == {Decimal("0.021")}
 
     def test_復興特別所得税は2012年以前にない(self, system_data: SystemData) -> None:
         assert all(year >= 2013 for year in system_data.special_income_tax)
+
+    def test_2027年から付加税が2種類になる(self, system_data: SystemData) -> None:
+        # 令和 9 年分から防衛特別所得税 1% が加わり、復興特別所得税は 2.1% → 1.1% へ。
+        # 対象年（TARGET_YEARS）はまだ 2026 までなので生成データセットには現れない。
+        surtaxes = {rate.name: rate.rate for rate in system_data.special_income_tax[2027]}
+
+        assert surtaxes == {"復興特別所得税": Decimal("0.011"), "防衛特別所得税": Decimal("0.01")}
+
+    def test_付加税の合計は2027年も2_1パーセントのまま(self, system_data: SystemData) -> None:
+        # 防衛特別所得税の創設と復興特別所得税の引下げが同額なので、単年の負担は変わらない。
+        # 差が出るのは復興特別所得税が終わる令和 30 年分以降。
+        total = sum(rate.rate for rate in system_data.special_income_tax[2027])
+
+        assert total == sum(rate.rate for rate in system_data.special_income_tax[2026])
 
 
 class TestResidentTax:

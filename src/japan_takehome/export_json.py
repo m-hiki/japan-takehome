@@ -131,9 +131,12 @@ def _year_entry(system_data: SystemData, year: int) -> dict[str, Any]:
             "total_rate": _rate(support.total_rate),
             "employee_share": _rate(support.employee_share),
         }
-    surtax = system_data.special_income_tax.get(year)
-    if surtax is not None:
-        entry["special_income_tax"] = {"rate": _rate(surtax.rate)}
+    surtaxes = system_data.special_income_tax.get(year)
+    if surtaxes:
+        # 1 年に複数ありうる（2027 年〜は復興特別所得税と防衛特別所得税の 2 つ）。
+        entry["special_income_tax"] = [
+            {"name": surtax.name, "rate": _rate(surtax.rate)} for surtax in sorted(surtaxes, key=lambda s: s.name)
+        ]
     for key, reduction in (
         ("income_tax_reduction", system_data.income_tax_reduction.get(year)),
         ("resident_tax_reduction", system_data.resident_tax_reduction.get(year)),
@@ -177,7 +180,7 @@ def all_records(system_data: SystemData) -> dict[str, Sequence[Record]]:
         "resident_tax_per_capita": list(system_data.resident_tax_per_capita.values()),
         "resident_tax_exemption": list(system_data.resident_tax_exemption.values()),
         "resident_tax_adjustment": _flatten(system_data.resident_tax_adjustments),
-        "special_income_tax": list(system_data.special_income_tax.values()),
+        "special_income_tax": _flatten(system_data.special_income_tax),
         "income_tax_reduction": list(system_data.income_tax_reduction.values()),
         "resident_tax_reduction": list(system_data.resident_tax_reduction.values()),
     }

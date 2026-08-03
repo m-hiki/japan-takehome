@@ -107,7 +107,7 @@ def calculate_burden(system: YearSystem, annual_income: int, conditions: Conditi
     income_tax = calculate_income_tax(
         system.income_tax_brackets,
         taxable_for_income_tax,
-        special_tax=system.special_income_tax,
+        surtaxes=system.special_income_tax,
         reduction=system.income_tax_reduction,
     )
 

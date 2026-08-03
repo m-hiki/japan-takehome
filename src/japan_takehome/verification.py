@@ -14,14 +14,14 @@ from pathlib import Path
 
 from japan_takehome.calculators import reduction as reduction_module
 from japan_takehome.calculators.brackets import find_by_upper_bound
-from japan_takehome.calculators.income_tax import apply_brackets, find_basic_deduction
+from japan_takehome.calculators.income_tax import apply_brackets, calculate_surtax, find_basic_deduction
 from japan_takehome.calculators.resident_tax import (
     calculate_adjustment_deduction,
     calculate_income_levy,
     is_exempt,
     is_income_levy_exempt,
 )
-from japan_takehome.calculators.rounding import floor_to, yen_floor
+from japan_takehome.calculators.rounding import floor_to
 from japan_takehome.calculators.takehome import calculate_burden
 from japan_takehome.configs.log import logger
 from japan_takehome.loaders.raw import SystemData, load_system_data
@@ -86,6 +86,11 @@ def _rate(value: Decimal) -> str:
     return f"{(value * 100).normalize():f}%"
 
 
+def _exact(value: Decimal) -> str:
+    """十進のまま桁を落とさずに出す（丸めない）。末尾の 0 だけ落とす。"""
+    return f"{value.normalize():f}"
+
+
 def _social_insurance_steps(system: YearSystem, row: BurdenRow) -> Iterator[Step]:
     health = system.health_insurance
     pension = system.pension
@@ -125,7 +130,7 @@ def _income_tax_steps(system: YearSystem, row: BurdenRow, total_income: int) -> 
     basic = find_basic_deduction(system.basic_deduction, total_income)
     gross_tax = apply_brackets(system.income_tax_brackets, row.taxable_income_for_income_tax)
     base_tax = reduction_module.apply(gross_tax, system.income_tax_reduction)
-    surtax = yen_floor(Decimal(base_tax) * system.special_income_tax.rate) if system.special_income_tax else 0
+    surtax = calculate_surtax(system.special_income_tax, base_tax)
 
     yield Step(
         "給与所得控除",
@@ -157,12 +162,16 @@ def _income_tax_steps(system: YearSystem, row: BurdenRow, total_income: int) -> 
             _minus(gross_tax - base_tax),
         )
         yield Step("基準所得税額", f"{_yen(gross_tax)} − {_yen(gross_tax - base_tax)}", _yen(base_tax))
-    if system.special_income_tax is not None:
-        yield Step(
-            "復興特別所得税",
-            f"floor({_yen(base_tax)} × {_rate(system.special_income_tax.rate)})",
-            _yen(surtax),
-        )
+    rates = sorted(system.special_income_tax, key=lambda r: r.name)
+    if not rates:
+        pass  # 2012 年以前は付加税が無い。
+    elif len(rates) == 1:
+        yield Step(rates[0].name, f"floor({_yen(base_tax)} × {_rate(rates[0].rate)})", _yen(surtax))
+    else:
+        # 率ごとには丸めない（合計してから円未満切捨て）ので、内訳は端数を残したまま見せる。
+        for rate in rates:
+            yield Step(rate.name, f"{_yen(base_tax)} × {_rate(rate.rate)}", _exact(Decimal(base_tax) * rate.rate))
+        yield Step("付加税の合計", "内訳を合計してから円未満切捨て", _yen(surtax))
     yield Step("所得税", f"floor_100({_yen(base_tax)} + {_yen(surtax)})", _yen(row.income_tax))
     _check("所得税", row.income_tax, floor_to(base_tax + surtax, 100))
 
