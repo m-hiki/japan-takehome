@@ -90,7 +90,10 @@ japan-takehome/
 |---|---|
 | [`docs/business-requirements.md`](docs/business-requirements.md) | Issue #1 のビジネス要件（凍結コピー） |
 | [`docs/assumptions.md`](docs/assumptions.md) | 固定した比較条件と計算上の前提 |
-| [`docs/formulas.md`](docs/formulas.md) | 計算式・適用順序・端数処理・検算例 |
+| [`docs/formulas.md`](docs/formulas.md) | 計算式・適用順序・端数処理・エッジケース |
+| [`docs/reimplementation.md`](docs/reimplementation.md) | 他言語で計算ロジックを再実装するときの入口 |
+| [`docs/raw-schema.md`](docs/raw-schema.md) | `data/raw` の各 CSV の列定義 |
+| [`docs/verification.md`](docs/verification.md) | 検算ベクトル（**自動生成**・`make docs`） |
 | [`docs/data-sources.md`](docs/data-sources.md) | データ出典・取得日・利用条件 |
 | [`docs/changelog-system.md`](docs/changelog-system.md) | 制度変更履歴 |
 | [`docs/dataset-columns.md`](docs/dataset-columns.md) | 生成データセットの列定義 |

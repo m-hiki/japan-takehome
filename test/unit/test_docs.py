@@ -93,3 +93,65 @@ def test_1行が120文字未満(markdown: Path) -> None:
         if not line.startswith("|") and len(line.rstrip()) >= MAX_LINE_LENGTH
     ]
     assert not too_long, f"{markdown.name} に {MAX_LINE_LENGTH} 文字以上の行がある: {too_long}"
+
+
+class TestRawSchema:
+    """`docs/raw-schema.md` が `data/raw` の実際の列と一致することを検査する。
+
+    再実装者はこの表を読んで CSV をパースする。列を足したのに表を直し忘れると、
+    仕様書だけが古いまま残って気づけない。
+    """
+
+    SCHEMA = REPO_ROOT / "docs" / "raw-schema.md"
+
+    @staticmethod
+    def _documented_columns() -> set[str]:
+        """スキーマ表の 1 列目に現れる列名（バッククォート付きのもの）を集める。"""
+        columns: set[str] = set()
+        for _, line in _lines_outside_code_fence(TestRawSchema.SCHEMA):
+            match = re.match(r"\|\s*`(\w+)`\s*\|", line)
+            if match:
+                columns.add(match.group(1))
+        return columns
+
+    def test_すべてのCSVがスキーマに載っている(self) -> None:
+        text = self.SCHEMA.read_text(encoding="utf-8")
+        missing = [
+            path.name for path in sorted(REPO_ROOT.joinpath("data", "raw").glob("*.csv")) if path.name not in text
+        ]
+
+        assert not missing, f"docs/raw-schema.md に記載のない CSV: {missing}"
+
+    def test_CSVの列がすべてスキーマに載っている(self) -> None:
+        # source は「共通の約束」で一括して説明しているため個別の表には現れない。
+        documented = self._documented_columns() | {"source"}
+        missing: list[str] = []
+        for path in sorted(REPO_ROOT.joinpath("data", "raw").glob("*.csv")):
+            header = path.read_text(encoding="utf-8").split("\n", 1)[0]
+            missing += [f"{path.name}:{column}" for column in header.split(",") if column not in documented]
+
+        assert not missing, f"docs/raw-schema.md に記載のない列: {missing}"
+
+    def test_スキーマにない列を載せていない(self) -> None:
+        actual = {
+            column
+            for path in REPO_ROOT.joinpath("data", "raw").glob("*.csv")
+            for column in path.read_text(encoding="utf-8").split("\n", 1)[0].split(",")
+        }
+        stale = sorted(self._documented_columns() - actual)
+
+        assert not stale, f"docs/raw-schema.md に実在しない列がある: {stale}"
+
+
+def test_端数処理の一覧が実在する関数を指している() -> None:
+    """`docs/formulas.md` の «端数処理の一覧» が `rounding.py` の関数名と対応していることを確かめる。
+
+    丸めの実装を改名したときに、一覧だけが古い名前のまま残るのを防ぐ。
+    """
+    rounding = (REPO_ROOT / "src" / "japan_takehome" / "calculators" / "rounding.py").read_text(encoding="utf-8")
+    defined = set(re.findall(r"^def (\w+)", rounding, flags=re.MULTILINE))
+    referenced = set(re.findall(r"`rounding\.(\w+)`", (REPO_ROOT / "docs" / "formulas.md").read_text(encoding="utf-8")))
+
+    assert referenced, "docs/formulas.md が rounding.py の関数を 1 つも参照していない"
+    assert referenced <= defined, f"rounding.py に存在しない関数を参照している: {sorted(referenced - defined)}"
+    assert defined <= referenced, f"docs/formulas.md に載っていない丸めがある: {sorted(defined - referenced)}"

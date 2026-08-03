@@ -43,6 +43,16 @@ class Paths:
         return self.root / "graphs"
 
     @property
+    def docs_dir(self) -> Path:
+        """ドキュメント。`verification.md` だけが生成物で、他は人が書く。"""
+        return self.root / "docs"
+
+    @property
+    def verification_md(self) -> Path:
+        """検算ベクトル（自動生成）。"""
+        return self.docs_dir / "verification.md"
+
+    @property
     def burden_table_csv(self) -> Path:
         return self.generated_dir / "burden_table.csv"
 

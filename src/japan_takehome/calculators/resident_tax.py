@@ -15,6 +15,7 @@ from collections.abc import Sequence
 from decimal import Decimal
 
 from japan_takehome.calculators import reduction as reduction_module
+from japan_takehome.calculators.brackets import find_by_upper_bound
 from japan_takehome.calculators.rounding import floor_to, yen_floor
 from japan_takehome.models.system import (
     ResidentTaxAdjustment,
@@ -43,10 +44,8 @@ def calculate_income_levy(brackets: Sequence[ResidentTaxBracket], taxable_income
         raise ValueError("住民税の速算表が空である")
     if taxable_income <= 0:
         return 0
-    for bracket in sorted(brackets, key=lambda b: (b.upper_bound is None, b.upper_bound or 0)):
-        if bracket.upper_bound is None or taxable_income <= bracket.upper_bound:
-            return yen_floor(Decimal(taxable_income) * bracket.rate - bracket.deduction)
-    raise ValueError(f"課税所得 {taxable_income:,} 円に対応する区分が見つからない")
+    bracket = find_by_upper_bound(brackets, taxable_income, "住民税の速算表")
+    return yen_floor(Decimal(taxable_income) * bracket.rate - bracket.deduction)
 
 
 def calculate_adjustment_deduction(adjustments: Sequence[ResidentTaxAdjustment], taxable_income: int) -> int:
