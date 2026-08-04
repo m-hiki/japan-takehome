@@ -890,13 +890,17 @@ class TestExemptionSource:
             addition = 100_000 if "＋10万円" in row.source else 0
             expected = int(Decimal(350_000) * self.RATES[area_grade]) + addition
             if row.per_capita_limit != expected:
-                mismatched.append(f"{year}年{area_grade}級地: 出典の式なら {expected:,} だが値は {row.per_capita_limit:,}")
+                mismatched.append(
+                    f"{year}年{area_grade}級地: 出典の式なら {expected:,} だが値は {row.per_capita_limit:,}"
+                )
 
         assert not mismatched, mismatched
 
     def test_10万円の加算は2020年から書かれている(self, system_data: SystemData) -> None:
         # 令和 3 年度分（データ上の 2020 年）から。それ以前に書いてあったら誤り。
-        with_addition = {year for (year, _), row in system_data.resident_tax_exemption.items() if "＋10万円" in row.source}
+        with_addition = {
+            year for (year, _), row in system_data.resident_tax_exemption.items() if "＋10万円" in row.source
+        }
 
         assert with_addition == {year for year in TARGET_YEARS if year >= 2020}
 
