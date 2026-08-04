@@ -348,8 +348,8 @@ class TestResidentTax:
     """
 
     def test_対象期間の全年が欠けなく収録されている(self, system_data: SystemData) -> None:
-        assert sorted(system_data.resident_tax_brackets) == EXPECTED_YEARS
-        assert sorted(system_data.resident_tax_per_capita) == EXPECTED_YEARS
+        assert sorted(system_data.resident_tax_brackets) == RECORDED_YEARS
+        assert sorted(system_data.resident_tax_per_capita) == RECORDED_YEARS
 
     def test_最高税率は15から13を経て一律10になる(self, system_data: SystemData) -> None:
         def top_rate(year: int) -> Decimal:
@@ -383,7 +383,7 @@ class TestResidentTax:
         # 調整控除は平成19年度分から＝2006 年の所得から。
         assert 2005 not in system_data.resident_tax_adjustments
         assert [a.difference for a in system_data.resident_tax_adjustments[2006]] == [50_000]
-        assert sorted(system_data.resident_tax_adjustments) == [y for y in EXPECTED_YEARS if y >= 2006]
+        assert sorted(system_data.resident_tax_adjustments) == [y for y in RECORDED_YEARS if y >= 2006]
 
     def test_均等割は復興財源の上乗せで5000円になる(self, system_data: SystemData) -> None:
         # 平成26年度分から＝2013 年の所得から。令和6年度以降は森林環境税で同額が続く。
@@ -741,7 +741,7 @@ class TestResidentTaxExemption:
     """住民税の非課税限度額（#11）。東京都特別区は 1 級地・単身で加算額なし。"""
 
     def test_対象期間の全年が欠けなく収録されている(self, system_data: SystemData) -> None:
-        assert sorted({year for year, _ in system_data.resident_tax_exemption}) == EXPECTED_YEARS
+        assert sorted({year for year, _ in system_data.resident_tax_exemption}) == RECORDED_YEARS
 
     def test_全年に3つの級地区分がある(self, system_data: SystemData) -> None:
         by_year: dict[int, set[int]] = {}
@@ -822,22 +822,30 @@ class TestLongTermCare:
 
 
 class TestYear2027:
-    """令和 9 年分の所得税（#46）。
+    """2027 年の先行収録（#46 所得税 / #47 住民税）。
 
-    3 テーブルとも条文が「令和八年分及び令和九年分」「令和八年又は令和九年」と
-    2 年をまとめて指定しているため、令和 8 年分と同じ値になる。
+    税は法令が確定しているので先に入れてある。所得税の 3 テーブルは条文が
+    「令和八年分及び令和九年分」と 2 年をまとめて指定しているため令和 8 年分と同じ値。
+    住民税も令和 9 年度分から改正がない。
     """
 
-    def test_所得税の3テーブルだけが2027年を持つ(self, system_data: SystemData) -> None:
-        # 他は公表待ち（#42〜#45）。付加税は #41 で先に入れてある。
+    def test_税だけが2027年を持ち社会保険は公表待ち(self, system_data: SystemData) -> None:
+        # 税（所得税・住民税）は法令が確定しているので先に入れてある。
+        # 社会保険の料率は公表待ち（#42〜#45）。
         ahead = {
             "salary_deduction": 2027 in system_data.salary_deduction,
             "basic_deduction": 2027 in system_data.basic_deduction,
             "income_tax_brackets": 2027 in system_data.income_tax_brackets,
             "special_income_tax": 2027 in system_data.special_income_tax,
+            "resident_tax_brackets": 2027 in system_data.resident_tax_brackets,
+            "resident_tax_per_capita": 2027 in system_data.resident_tax_per_capita,
+            "resident_tax_adjustments": 2027 in system_data.resident_tax_adjustments,
+            "resident_tax_exemption": any(y == 2027 for y, _ in system_data.resident_tax_exemption),
             "health_insurance": any(y == 2027 for y, _ in system_data.health_insurance),
             "pension": 2027 in system_data.pension,
-            "resident_tax_brackets": 2027 in system_data.resident_tax_brackets,
+            "employment_insurance": 2027 in system_data.employment_insurance,
+            "workers_accident": 2027 in system_data.workers_accident,
+            "child_care_contribution": 2027 in system_data.child_care_contribution,
         }
 
         assert ahead == {
@@ -845,9 +853,15 @@ class TestYear2027:
             "basic_deduction": True,
             "income_tax_brackets": True,
             "special_income_tax": True,
+            "resident_tax_brackets": True,
+            "resident_tax_per_capita": True,
+            "resident_tax_adjustments": True,
+            "resident_tax_exemption": True,
             "health_insurance": False,
             "pension": False,
-            "resident_tax_brackets": False,
+            "employment_insurance": False,
+            "workers_accident": False,
+            "child_care_contribution": False,
         }
 
     def test_2027年は生成データセットに出ない(self, system_data: SystemData) -> None:
@@ -865,6 +879,22 @@ class TestYear2027:
             )
 
         assert values(2027) == values(2026)
+
+    def test_住民税も令和9年度分と同じ値になる(self, system_data: SystemData) -> None:
+        # 均等割・所得割の税率・調整控除・非課税限度額のいずれも改正がない。
+        per_capita = system_data.resident_tax_per_capita
+        assert per_capita[2027].per_capita == per_capita[2026].per_capita
+        assert [(b.rate, b.deduction) for b in system_data.resident_tax_brackets[2027]] == [
+            (b.rate, b.deduction) for b in system_data.resident_tax_brackets[2026]
+        ]
+        assert [a.difference for a in system_data.resident_tax_adjustments[2027]] == [
+            a.difference for a in system_data.resident_tax_adjustments[2026]
+        ]
+        assert {
+            grade: (e.per_capita_limit, e.income_levy_limit)
+            for (year, grade), e in system_data.resident_tax_exemption.items()
+            if year == 2027
+        } == {1: (450_000, 450_000), 2: (415_000, 450_000), 3: (380_000, 450_000)}
 
     def test_令和9年分にも階段特例がある(self, system_data: SystemData) -> None:
         # 措置法 29 条の 4 第 2 項は令和 8 年で終わらない。上限が 1.0 の行が特例の目印。
@@ -902,10 +932,10 @@ class TestExemptionSource:
             year for (year, _), row in system_data.resident_tax_exemption.items() if "＋10万円" in row.source
         }
 
-        assert with_addition == {year for year in TARGET_YEARS if year >= 2020}
+        assert with_addition == {year for year in RECORDED_YEARS if year >= 2020}
 
     def test_総務省の級地別の例は令和3年度分以降にだけ引く(self, system_data: SystemData) -> None:
         # p12 の 100 / 96.5 / 93.0 万円は令和 3 年度分の値。1995〜2019 年の行に引いてはいけない。
         cited = {year for (year, _), row in system_data.resident_tax_exemption.items() if "96.5万円" in row.source}
 
-        assert cited == {year for year in TARGET_YEARS if year >= 2020}
+        assert cited == {year for year in RECORDED_YEARS if year >= 2020}
