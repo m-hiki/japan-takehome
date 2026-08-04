@@ -280,7 +280,7 @@ class TestPension:
 class TestIncomeTax:
     """所得税の速算表と復興特別所得税は対象期間の全年を収録済み（#8）。"""
 
-    def test_対象期間の全年が欠けなく収録されている(self, system_data: SystemData) -> None:
+    def test_対象期間の全年と先行収録年が欠けなく収録されている(self, system_data: SystemData) -> None:
         assert sorted(system_data.income_tax_brackets) == RECORDED_YEARS
 
     def test_段階数は5から4を経て6そして7になる(self, system_data: SystemData) -> None:
@@ -472,7 +472,7 @@ STATUTORY_STEPS = frozenset((year, upper) for year in (2026, 2027) for upper in 
 class TestSalaryDeduction:
     """給与所得控除は対象期間の全年を収録済み（#8）。"""
 
-    def test_対象期間の全年が欠けなく収録されている(self, system_data: SystemData) -> None:
+    def test_対象期間の全年と先行収録年が欠けなく収録されている(self, system_data: SystemData) -> None:
         assert sorted(system_data.salary_deduction) == RECORDED_YEARS
 
     def test_速算表は区分の境目で連続する(self, system_data: SystemData) -> None:
@@ -536,7 +536,7 @@ class TestSalaryDeduction:
 class TestBasicDeduction:
     """基礎控除は対象期間の全年を収録済み（#7・#8 の共有ファイル）。"""
 
-    def test_対象期間の全年が欠けなく収録されている(self, system_data: SystemData) -> None:
+    def test_対象期間の全年と先行収録年が欠けなく収録されている(self, system_data: SystemData) -> None:
         assert sorted(system_data.basic_deduction) == RECORDED_YEARS
 
     def test_令和8年分の基礎控除は給与収入の境目から検算できる(self, system_data: SystemData) -> None:
