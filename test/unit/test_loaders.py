@@ -3,6 +3,7 @@
 import shutil
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -23,6 +24,16 @@ EXPECTED_YEARS = list(TARGET_YEARS)
 
 年を追加するときは `TARGET_YEARS` を延ばすだけでよく、このファイルを直す必要はない。
 """
+
+AHEAD_YEARS = [2027]
+"""対象年（`TARGET_YEARS`）より先に収録した年。
+
+制度ごとに公表時期が違うため、確定した制度から先に入れる。全テーブルが揃うまで
+`available_years` には出ないので、生成データセットには現れない（Issue #26）。
+"""
+
+RECORDED_YEARS = EXPECTED_YEARS + AHEAD_YEARS
+"""令和 9 年分が確定している所得税の 3 テーブルが持つ年。"""
 
 
 class TestLoadSystemData:
@@ -269,8 +280,8 @@ class TestPension:
 class TestIncomeTax:
     """所得税の速算表と復興特別所得税は対象期間の全年を収録済み（#8）。"""
 
-    def test_対象期間の全年が欠けなく収録されている(self, system_data: SystemData) -> None:
-        assert sorted(system_data.income_tax_brackets) == EXPECTED_YEARS
+    def test_対象期間の全年と先行収録年が欠けなく収録されている(self, system_data: SystemData) -> None:
+        assert sorted(system_data.income_tax_brackets) == RECORDED_YEARS
 
     def test_段階数は5から4を経て6そして7になる(self, system_data: SystemData) -> None:
         # 財務省「所得税の税率構造の推移」の刻み数と一致すること。
@@ -449,7 +460,7 @@ class TestRemunerationGrades:
                 assert grades[-1].upper_bound is None
 
 
-STATUTORY_STEPS = frozenset({(2026, 2_192_999), (2026, 2_195_999), (2026, 2_199_999)})
+STATUTORY_STEPS = frozenset((year, upper) for year in (2026, 2027) for upper in (2_192_999, 2_195_999, 2_199_999))
 """給与所得控除の速算表のうち、**法律自体が不連続**な区分の境目（年, 上限）。
 
 令和 8・9 年分は租税特別措置法の特例で給与収入 219.1 万〜220 万円の給与所得の金額が
@@ -461,8 +472,8 @@ STATUTORY_STEPS = frozenset({(2026, 2_192_999), (2026, 2_195_999), (2026, 2_199_
 class TestSalaryDeduction:
     """給与所得控除は対象期間の全年を収録済み（#8）。"""
 
-    def test_対象期間の全年が欠けなく収録されている(self, system_data: SystemData) -> None:
-        assert sorted(system_data.salary_deduction) == EXPECTED_YEARS
+    def test_対象期間の全年と先行収録年が欠けなく収録されている(self, system_data: SystemData) -> None:
+        assert sorted(system_data.salary_deduction) == RECORDED_YEARS
 
     def test_速算表は区分の境目で連続する(self, system_data: SystemData) -> None:
         # 速算表の加算額は境目で控除額が連続することから導いた値なので、ここが妥当性の担保になる。
@@ -475,10 +486,11 @@ class TestSalaryDeduction:
                 after = calculate_salary_income_deduction(brackets, bracket.upper_bound + 1)
                 assert after == before, f"{year} 年の {bracket.upper_bound:,} 円で不連続"
 
-    def test_令和8年分の階段特例は法律どおり不連続になる(self, system_data: SystemData) -> None:
+    @pytest.mark.parametrize("year", [2026, 2027])
+    def test_令和8_9年分の階段特例は法律どおり不連続になる(self, system_data: SystemData, year: int) -> None:
         # 除外した箇所が「たまたま連続していない」のではなく、法律の値と一致していることを確かめる。
-        # 国税庁「令和8年4月 源泉所得税の改正のあらまし」の給与所得の金額の表。
-        brackets = system_data.salary_deduction[2026]
+        # 租税特別措置法 29 条の 4 第 2 項「令和八年又は令和九年において」。
+        brackets = system_data.salary_deduction[year]
         expected = {
             2_191_000: 1_451_000,  # 219万1,000円以上219万3,000円未満
             2_193_000: 1_453_000,  # 219万3,000円以上219万6,000円未満
@@ -524,8 +536,8 @@ class TestSalaryDeduction:
 class TestBasicDeduction:
     """基礎控除は対象期間の全年を収録済み（#7・#8 の共有ファイル）。"""
 
-    def test_対象期間の全年が欠けなく収録されている(self, system_data: SystemData) -> None:
-        assert sorted(system_data.basic_deduction) == EXPECTED_YEARS
+    def test_対象期間の全年と先行収録年が欠けなく収録されている(self, system_data: SystemData) -> None:
+        assert sorted(system_data.basic_deduction) == RECORDED_YEARS
 
     def test_令和8年分の基礎控除は給与収入の境目から検算できる(self, system_data: SystemData) -> None:
         """国税庁の表の**別の列**（給与収入ベース）から控除額を突き合わせる。
@@ -807,3 +819,55 @@ class TestLongTermCare:
         # 協会けんぽの変遷表では改定のない年が空欄になる。前年の率で埋めてある。
         for year, previous in ((2007, 2006), (2013, 2012), (2016, 2015)):
             assert system_data.long_term_care[year].total_rate == system_data.long_term_care[previous].total_rate
+
+
+class TestYear2027:
+    """令和 9 年分の所得税（#46）。
+
+    3 テーブルとも条文が「令和八年分及び令和九年分」「令和八年又は令和九年」と
+    2 年をまとめて指定しているため、令和 8 年分と同じ値になる。
+    """
+
+    def test_所得税の3テーブルだけが2027年を持つ(self, system_data: SystemData) -> None:
+        # 他は公表待ち（#42〜#45）。付加税は #41 で先に入れてある。
+        ahead = {
+            "salary_deduction": 2027 in system_data.salary_deduction,
+            "basic_deduction": 2027 in system_data.basic_deduction,
+            "income_tax_brackets": 2027 in system_data.income_tax_brackets,
+            "special_income_tax": 2027 in system_data.special_income_tax,
+            "health_insurance": any(y == 2027 for y, _ in system_data.health_insurance),
+            "pension": 2027 in system_data.pension,
+            "resident_tax_brackets": 2027 in system_data.resident_tax_brackets,
+        }
+
+        assert ahead == {
+            "salary_deduction": True,
+            "basic_deduction": True,
+            "income_tax_brackets": True,
+            "special_income_tax": True,
+            "health_insurance": False,
+            "pension": False,
+            "resident_tax_brackets": False,
+        }
+
+    def test_2027年は生成データセットに出ない(self, system_data: SystemData) -> None:
+        # available_years は全必須テーブルの積集合。1 つでも欠ければ出力されない。
+        assert 2027 not in system_data.available_years
+
+    @pytest.mark.parametrize("table", ["salary_deduction", "basic_deduction", "income_tax_brackets"])
+    def test_令和9年分は令和8年分と同じ値になる(self, system_data: SystemData, table: str) -> None:
+        rows: dict[int, list[Any]] = getattr(system_data, table)
+
+        def values(year: int) -> list[str]:
+            # upper_bound に None（上限なし）が混ざるので文字列にしてから並べる。
+            return sorted(
+                repr([v for k, v in row.model_dump().items() if k not in ("year", "source")]) for row in rows[year]
+            )
+
+        assert values(2027) == values(2026)
+
+    def test_令和9年分にも階段特例がある(self, system_data: SystemData) -> None:
+        # 措置法 29 条の 4 第 2 項は令和 8 年で終わらない。上限が 1.0 の行が特例の目印。
+        step_rates = [b.rate for b in system_data.salary_deduction[2027] if b.rate == 1]
+
+        assert len(step_rates) == 3
