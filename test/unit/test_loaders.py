@@ -16,6 +16,8 @@ from japan_takehome.loaders.raw import SystemData, load_system_data
 from japan_takehome.models.conditions import DEFAULT_CONDITIONS, TARGET_YEARS
 from japan_takehome.models.system import TaxReduction
 
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
 EXPECTED_YEARS = list(TARGET_YEARS)
 """現在 `data/raw` に収録済みの年。対象期間（`TARGET_YEARS`）と一致していることを検査する。
 
@@ -68,6 +70,20 @@ class TestLoadSystemData:
 
             with pytest.raises(ValueError, match="2020 年の制度データが未収録"):
                 broken.for_year(2020)
+
+    def test_出典にMarkdown記法を混ぜない(self) -> None:
+        """`source` は CSV と `system.json` にそのまま載る値なので、装飾記法を入れない。
+
+        強調のつもりで `**...**` を書くと、下流でそのまま表示されてノイズになる。
+        強調したいことは「注意：」のような素の日本語で書く。
+        """
+        offenders = []
+        for path in sorted(REPO_ROOT.joinpath("data", "raw").glob("*.csv")):
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+                if "**" in line or "`" in line:
+                    offenders.append(f"{path.name}:{number}")
+
+        assert not offenders, f"data/raw に Markdown 記法が混ざっている: {offenders}"
 
     def test_すべての制度データに出典がある(self, system_data: SystemData) -> None:
         # 任意テーブル（special_income_tax / *_tax_reduction）も対象に含める。
