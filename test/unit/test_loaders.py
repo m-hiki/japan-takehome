@@ -82,6 +82,24 @@ class TestLoadSystemData:
             with pytest.raises(ValueError, match="2020 年の制度データが未収録"):
                 broken.for_year(2020)
 
+    def test_住民税の出典は東京都特別区の用語で書く(self) -> None:
+        """本データセットの対象は東京都特別区なので、出典も「都民税／特別区民税」で書く。
+
+        条文は「道府県民税／市町村民税」なので、そちらを引くときは括弧で補う。
+        混在すると「これは全国の話か、特別区の話か」が読み取れなくなる。
+        """
+        offenders = []
+        for name in ("resident_tax_brackets", "resident_tax_per_capita"):
+            path = REPO_ROOT / "data" / "raw" / f"{name}.csv"
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines()[1:], start=2):
+                generic = any(term in line for term in ("市町村民税", "道府県民税"))
+                local = any(term in line for term in ("特別区民税", "都民税"))
+                # 条文の用語を引くのはよいが、特別区の用語を併記していないと読み手が迷う。
+                if generic and not local:
+                    offenders.append(f"{name}.csv:{number}")
+
+        assert not offenders, f"条文の用語だけで書かれた行がある（特別区の用語を併記する）: {offenders}"
+
     def test_出典にMarkdown記法を混ぜない(self) -> None:
         """`source` は CSV と `system.json` にそのまま載る値なので、装飾記法を入れない。
 
