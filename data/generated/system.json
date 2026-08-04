@@ -1,6 +1,6 @@
 {
   "meta": {
-    "version": "2026.8.2",
+    "version": "2026.8.3",
     "repository": "https://github.com/m-hiki/japan-takehome",
     "spec": "docs/reimplementation.md",
     "coverage": {
@@ -10061,18 +10061,8 @@
       ],
       "basic_deduction": [
         {
-          "upper_bound": 1320000,
-          "income_tax": 1040000,
-          "resident_tax": 430000
-        },
-        {
-          "upper_bound": 3360000,
-          "income_tax": 880000,
-          "resident_tax": 430000
-        },
-        {
           "upper_bound": 4890000,
-          "income_tax": 680000,
+          "income_tax": 1040000,
           "resident_tax": 430000
         },
         {

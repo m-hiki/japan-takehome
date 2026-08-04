@@ -16,6 +16,8 @@ from japan_takehome.loaders.raw import SystemData, load_system_data
 from japan_takehome.models.conditions import DEFAULT_CONDITIONS, TARGET_YEARS
 from japan_takehome.models.system import TaxReduction
 
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
 EXPECTED_YEARS = list(TARGET_YEARS)
 """現在 `data/raw` に収録済みの年。対象期間（`TARGET_YEARS`）と一致していることを検査する。
 
@@ -68,6 +70,20 @@ class TestLoadSystemData:
 
             with pytest.raises(ValueError, match="2020 年の制度データが未収録"):
                 broken.for_year(2020)
+
+    def test_出典にMarkdown記法を混ぜない(self) -> None:
+        """`source` は CSV と `system.json` にそのまま載る値なので、装飾記法を入れない。
+
+        強調のつもりで `**...**` を書くと、下流でそのまま表示されてノイズになる。
+        強調したいことは「注意：」のような素の日本語で書く。
+        """
+        offenders = []
+        for path in sorted(REPO_ROOT.joinpath("data", "raw").glob("*.csv")):
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+                if "**" in line or "`" in line:
+                    offenders.append(f"{path.name}:{number}")
+
+        assert not offenders, f"data/raw に Markdown 記法が混ざっている: {offenders}"
 
     def test_すべての制度データに出典がある(self, system_data: SystemData) -> None:
         # 任意テーブル（special_income_tax / *_tax_reduction）も対象に含める。
@@ -510,6 +526,43 @@ class TestBasicDeduction:
 
     def test_対象期間の全年が欠けなく収録されている(self, system_data: SystemData) -> None:
         assert sorted(system_data.basic_deduction) == EXPECTED_YEARS
+
+    def test_令和8年分の基礎控除は給与収入の境目から検算できる(self, system_data: SystemData) -> None:
+        """国税庁の表の**別の列**（給与収入ベース）から控除額を突き合わせる。
+
+        この表は「改正前」と「改正後」が横に並んでいて取り違えやすく、実際に
+        132 万円超〜489 万円以下を改正前の 88 万円・68 万円のまま収録する誤りを出した。
+        給与収入の境目は改正後の値とだけ整合するので、列を取り違えれば落ちる。
+
+        国税庁「令和8年4月 源泉所得税の改正のあらまし」の表:
+        合計所得 132 万円 = 給与収入 206 万円 / 489 万円 = 665 万 5,556 円 / 655 万円 = 850 万円
+        （489 万円の境目は実際には給与収入 6,655,555 円。国税庁の括弧書きは 1 円の丸めがある）
+        """
+        system = system_data.for_year(2026)
+        cases = {
+            2_060_000: 1_040_000,  # 合計所得 132 万円ちょうど。改正前ならここから 88 万円に落ちていた
+            6_655_555: 1_040_000,  # 合計所得 489 万円ちょうど（ここまで一律 104 万円）
+            6_655_556: 670_000,  # 1 円超えると 67 万円へ落ちる
+            8_500_000: 670_000,  # 合計所得 655 万円ちょうど
+            8_500_001: 620_000,  # 超えると本則の 62 万円
+        }
+        actual = {}
+        for income in cases:
+            total_income = income - calculate_salary_income_deduction(system.salary_deduction, income)
+            actual[income] = find_basic_deduction(system.basic_deduction, total_income).income_tax
+
+        assert actual == cases
+
+    def test_令和7年分と令和8年分で改正前後の値が入れ替わっている(self, system_data: SystemData) -> None:
+        # 令和 7 年分は本則 58 万円 + 37/30/10/5 万円、令和 8 年分は本則 62 万円 + 42/5 万円。
+        # 88 万円・68 万円は**令和 7 年分にしか現れない**（令和 8 年分に残っていたら取り違え）。
+        by_year = {
+            year: sorted({b.income_tax for b in system_data.basic_deduction[year]}, reverse=True)
+            for year in (2025, 2026)
+        }
+
+        assert by_year[2025] == [950_000, 880_000, 680_000, 630_000, 580_000, 480_000, 320_000, 160_000, 0]
+        assert by_year[2026] == [1_040_000, 670_000, 620_000, 480_000, 320_000, 160_000, 0]
 
     def test_2019年までは所得制限なしの38万円と33万円(self, system_data: SystemData) -> None:
         for year in range(1995, 2020):
