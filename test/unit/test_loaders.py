@@ -871,3 +871,41 @@ class TestYear2027:
         step_rates = [b.rate for b in system_data.salary_deduction[2027] if b.rate == 1]
 
         assert len(step_rates) == 3
+
+
+class TestExemptionSource:
+    """`resident_tax_exemption.csv` の出典に書いた式が値と合っているか。
+
+    出典は空でないことしか機械的に検査できないため、式を書き足すと値と食い違いやすい。
+    実際に「基本額 35 万円 × 率 ＋ 10 万円」を全年に書いてしまい、10 万円の加算が無い
+    1995〜2019 年の行と矛盾した。
+    """
+
+    RATES = {1: Decimal("1.0"), 2: Decimal("0.9"), 3: Decimal("0.8")}
+
+    def test_出典の式どおりに値が計算できる(self, system_data: SystemData) -> None:
+        mismatched = []
+        for (year, area_grade), row in sorted(system_data.resident_tax_exemption.items()):
+            # 出典が「＋10万円」と書いているかどうかで期待値を切り替える。
+            addition = 100_000 if "＋10万円" in row.source else 0
+            expected = int(Decimal(350_000) * self.RATES[area_grade]) + addition
+            if row.per_capita_limit != expected:
+                mismatched.append(
+                    f"{year}年{area_grade}級地: 出典の式なら {expected:,} だが値は {row.per_capita_limit:,}"
+                )
+
+        assert not mismatched, mismatched
+
+    def test_10万円の加算は2020年から書かれている(self, system_data: SystemData) -> None:
+        # 令和 3 年度分（データ上の 2020 年）から。それ以前に書いてあったら誤り。
+        with_addition = {
+            year for (year, _), row in system_data.resident_tax_exemption.items() if "＋10万円" in row.source
+        }
+
+        assert with_addition == {year for year in TARGET_YEARS if year >= 2020}
+
+    def test_総務省の級地別の例は令和3年度分以降にだけ引く(self, system_data: SystemData) -> None:
+        # p12 の 100 / 96.5 / 93.0 万円は令和 3 年度分の値。1995〜2019 年の行に引いてはいけない。
+        cited = {year for (year, _), row in system_data.resident_tax_exemption.items() if "96.5万円" in row.source}
+
+        assert cited == {year for year in TARGET_YEARS if year >= 2020}
