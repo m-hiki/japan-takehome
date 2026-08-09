@@ -28,13 +28,16 @@ class Conditions(BaseModel):
     )
     dependents: int = Field(default=0, ge=0, description="扶養親族の数")
     has_spouse: bool = Field(default=False, description="控除対象配偶者の有無")
-    has_bonus: bool = Field(default=False, description="賞与の有無")
 
 
 DEFAULT_CONDITIONS: Final = Conditions()
 """Issue #1 で固定された比較条件。
 
-東京都特別区（1 級地）・協会けんぽ・40 歳未満・正社員・扶養なし・配偶者なし・賞与なし。
+東京都特別区（1 級地）・協会けんぽ・40 歳未満・正社員・扶養なし・配偶者なし。
+
+**賞与は `Conditions` ではなく `calculate_burden` の引数**（`bonuses`）で受ける。年収と対でしか
+意味を持たず、ここに絶対額を置くと年収より賞与が大きい条件が作れてしまうため
+（`docs/bonus-calculation.md`）。生成データセットは賞与なし（`bonuses=()`）で作る。
 
 `business_type` は Issue #1 の条件表にはないが、労災保険料率が業種別のため事業主負担の計算に必要
 （Issue #12）。事務職を含む「その他の各種事業」を採る理由は `docs/assumptions.md` に記す。

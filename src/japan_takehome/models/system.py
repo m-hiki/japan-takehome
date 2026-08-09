@@ -5,6 +5,7 @@
 """
 
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -122,6 +123,48 @@ class ChildCareContributionRate(YearRecord):
 
     name: str = Field(min_length=1, description="制度の名称（児童手当拠出金 / 子ども・子育て拠出金）")
     rate: Decimal = Field(gt=0, description="拠出金率（事業主が全額負担）")
+
+
+class StandardBonusLimit(YearRecord):
+    """標準賞与額の上限（総報酬制の 2003 年 4 月〜）。
+
+    賞与に月額と同じ料率が掛かるようになったのは 2003 年 4 月の総報酬制からで、**1995〜2002 年には
+    行がない**。その期間は賞与に `SpecialBonusPremium`（特別保険料）が掛かる。
+
+    **上限の効き方が健康保険と厚生年金で違う。**厚生年金は一貫して「その月に受けた賞与額」を単位に
+    決定するのに対し、健康保険は 2003〜2006 年が同じ月単位で、2007 年に年度累計へ移った。
+    条文は回数を数えておらず月を単位にしているため、同じ月に 2 回支給されれば合算される。
+
+    賦課標準を共有する制度もこの上限に従う。介護保険料と子ども・子育て支援金は健康保険の
+    標準賞与額に、子ども・子育て拠出金は厚生年金の標準賞与額に掛かる（Issue #65）。
+    """
+
+    scheme: Literal["health", "pension"] = Field(description="制度（health = 健康保険 / pension = 厚生年金）")
+    limit: int = Field(gt=0, description="標準賞与額の上限（円）")
+    limit_type: Literal["monthly", "annual"] = Field(
+        description="上限の単位（monthly = 賞与を受けた月ごと / annual = 年度累計）"
+    )
+
+
+class SpecialBonusPremium(YearRecord):
+    """特別保険料の率（総報酬制より前の 1995〜2002 年）。
+
+    総報酬制の前も**賞与に負担がなかったわけではなく**、月額とは別枠の低率（千分の十）が
+    掛かっていた。年金給付や傷病手当金には反映されず、標準賞与額という概念も上限もない。
+    2003 年 4 月の総報酬制で廃止されたため、**2003 年以降には行がない**（Issue #64）。
+
+    **健康保険は労使の率が非対称になる。**161 条 1 項本文の準用で折半したうえで被保険者負担分の
+    5 分の 2 が免除され、免除分を国庫が補助するため、本人 千分の三・事業主 千分の五・国庫
+    千分の二になる。「事業主負担 = 労使合計 − 本人負担」では求められないので、雇用保険と同じく
+    双方の率をそのまま持つ。厚生年金には免除の但書がなく素直に折半（各 千分の五）。
+
+    健康保険の特別保険料は 1978 年から、厚生年金は 1995 年 4 月からで**創設が 17 年ずれている**が、
+    本データセットの対象期間（1995 年〜）では両方とも全年にある。
+    """
+
+    scheme: Literal["health", "pension"] = Field(description="制度（health = 健康保険 / pension = 厚生年金）")
+    employee_rate: Decimal = Field(gt=0, description="被保険者負担の特別保険料率")
+    employer_rate: Decimal = Field(gt=0, description="事業主負担の特別保険料率")
 
 
 class RemunerationBoundary(Record):
@@ -319,6 +362,12 @@ class YearSystem(BaseModel):
     child_care_contribution: ChildCareContributionRate
     child_care_support: ChildCareSupportLevy | None = None
     long_term_care: LongTermCareRate | None = None
+    # 賞与の扱いは 2003 年 4 月の総報酬制で切り替わる。どの年も上限側か特別保険料側の
+    # どちらか一方だけが埋まる（両方が None なら賞与を計算できない年）。
+    health_bonus_limit: StandardBonusLimit | None = None
+    pension_bonus_limit: StandardBonusLimit | None = None
+    health_special_bonus: SpecialBonusPremium | None = None
+    pension_special_bonus: SpecialBonusPremium | None = None
     health_grades: tuple[RemunerationGrade, ...]
     pension_grades: tuple[RemunerationGrade, ...]
     salary_deduction: tuple[SalaryDeductionBracket, ...]
@@ -348,4 +397,24 @@ class YearSystem(BaseModel):
         ]
         if empty:
             raise ValueError(f"{self.year} 年の制度データが不足している: {', '.join(empty)}")
+        return self
+
+    @model_validator(mode="after")
+    def _validate_bonus_exclusive(self) -> "YearSystem":
+        """賞与の制度が二重にならないことを検査する。
+
+        総報酬制（上限あり）と特別保険料は排他で、境目は 2003 年 4 月。両方が埋まっている年は
+        どちらの料率で計算すべきか決まらないため、データの入れ間違いとして弾く。
+        片方だけが欠けている場合も、健康保険と厚生年金で扱いが食い違うことになるので弾く。
+        """
+        for scheme, limit, special in (
+            ("health", self.health_bonus_limit, self.health_special_bonus),
+            ("pension", self.pension_bonus_limit, self.pension_special_bonus),
+        ):
+            if limit and special:
+                raise ValueError(f"{self.year} 年の {scheme} に標準賞与額の上限と特別保険料の両方がある")
+        if bool(self.health_bonus_limit) != bool(self.pension_bonus_limit):
+            raise ValueError(f"{self.year} 年の標準賞与額の上限が健康保険と厚生年金の片方にしかない")
+        if bool(self.health_special_bonus) != bool(self.pension_special_bonus):
+            raise ValueError(f"{self.year} 年の特別保険料が健康保険と厚生年金の片方にしかない")
         return self

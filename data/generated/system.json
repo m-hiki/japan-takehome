@@ -1,6 +1,6 @@
 {
   "meta": {
-    "version": "2026.8.3",
+    "version": "2026.8.4",
     "repository": "https://github.com/m-hiki/japan-takehome",
     "spec": "docs/reimplementation.md",
     "coverage": {
@@ -35,8 +35,7 @@
       "employment_type": "正社員",
       "business_type": "その他の各種事業",
       "dependents": 0,
-      "has_spouse": false,
-      "has_bonus": false
+      "has_spouse": false
     },
     "notes": {
       "reference_date": "各年の 4 月 1 日時点で適用される制度",
@@ -2653,6 +2652,16 @@
         }
       },
       "resident_tax_adjustments": [],
+      "special_bonus_premium": {
+        "health": {
+          "employee_rate": "0.003",
+          "employer_rate": "0.005"
+        },
+        "pension": {
+          "employee_rate": "0.005",
+          "employer_rate": "0.005"
+        }
+      },
       "income_tax_reduction": {
         "name": "特別減税",
         "rate": "0.15",
@@ -2790,6 +2799,16 @@
         }
       },
       "resident_tax_adjustments": [],
+      "special_bonus_premium": {
+        "health": {
+          "employee_rate": "0.003",
+          "employer_rate": "0.005"
+        },
+        "pension": {
+          "employee_rate": "0.005",
+          "employer_rate": "0.005"
+        }
+      },
       "income_tax_reduction": {
         "name": "特別減税",
         "rate": "0.15",
@@ -2921,6 +2940,16 @@
         }
       },
       "resident_tax_adjustments": [],
+      "special_bonus_premium": {
+        "health": {
+          "employee_rate": "0.003",
+          "employer_rate": "0.005"
+        },
+        "pension": {
+          "employee_rate": "0.005",
+          "employer_rate": "0.005"
+        }
+      },
       "resident_tax_reduction": {
         "name": "特別減税",
         "rate": "0.0",
@@ -3052,6 +3081,16 @@
         }
       },
       "resident_tax_adjustments": [],
+      "special_bonus_premium": {
+        "health": {
+          "employee_rate": "0.003",
+          "employer_rate": "0.005"
+        },
+        "pension": {
+          "employee_rate": "0.005",
+          "employer_rate": "0.005"
+        }
+      },
       "income_tax_reduction": {
         "name": "特別減税",
         "rate": "0.0",
@@ -3184,6 +3223,16 @@
         }
       },
       "resident_tax_adjustments": [],
+      "special_bonus_premium": {
+        "health": {
+          "employee_rate": "0.003",
+          "employer_rate": "0.005"
+        },
+        "pension": {
+          "employee_rate": "0.005",
+          "employer_rate": "0.005"
+        }
+      },
       "income_tax_reduction": {
         "name": "定率減税",
         "rate": "0.20",
@@ -3316,6 +3365,16 @@
         }
       },
       "resident_tax_adjustments": [],
+      "special_bonus_premium": {
+        "health": {
+          "employee_rate": "0.003",
+          "employer_rate": "0.005"
+        },
+        "pension": {
+          "employee_rate": "0.005",
+          "employer_rate": "0.005"
+        }
+      },
       "long_term_care": {
         "total_rate": "0.0060",
         "employee_share": "0.5"
@@ -3452,6 +3511,16 @@
         }
       },
       "resident_tax_adjustments": [],
+      "special_bonus_premium": {
+        "health": {
+          "employee_rate": "0.003",
+          "employer_rate": "0.005"
+        },
+        "pension": {
+          "employee_rate": "0.005",
+          "employer_rate": "0.005"
+        }
+      },
       "long_term_care": {
         "total_rate": "0.0109",
         "employee_share": "0.5"
@@ -3588,6 +3657,16 @@
         }
       },
       "resident_tax_adjustments": [],
+      "special_bonus_premium": {
+        "health": {
+          "employee_rate": "0.003",
+          "employer_rate": "0.005"
+        },
+        "pension": {
+          "employee_rate": "0.005",
+          "employer_rate": "0.005"
+        }
+      },
       "long_term_care": {
         "total_rate": "0.0107",
         "employee_share": "0.5"
@@ -3724,6 +3803,16 @@
         }
       },
       "resident_tax_adjustments": [],
+      "standard_bonus_limit": {
+        "health": {
+          "limit": 2000000,
+          "limit_type": "monthly"
+        },
+        "pension": {
+          "limit": 1500000,
+          "limit_type": "monthly"
+        }
+      },
       "long_term_care": {
         "total_rate": "0.0089",
         "employee_share": "0.5"
@@ -3860,6 +3949,16 @@
         }
       },
       "resident_tax_adjustments": [],
+      "standard_bonus_limit": {
+        "health": {
+          "limit": 2000000,
+          "limit_type": "monthly"
+        },
+        "pension": {
+          "limit": 1500000,
+          "limit_type": "monthly"
+        }
+      },
       "long_term_care": {
         "total_rate": "0.0111",
         "employee_share": "0.5"
@@ -3996,6 +4095,16 @@
         }
       },
       "resident_tax_adjustments": [],
+      "standard_bonus_limit": {
+        "health": {
+          "limit": 2000000,
+          "limit_type": "monthly"
+        },
+        "pension": {
+          "limit": 1500000,
+          "limit_type": "monthly"
+        }
+      },
       "long_term_care": {
         "total_rate": "0.0125",
         "employee_share": "0.5"
@@ -4127,6 +4236,16 @@
           "difference": 50000
         }
       ],
+      "standard_bonus_limit": {
+        "health": {
+          "limit": 2000000,
+          "limit_type": "monthly"
+        },
+        "pension": {
+          "limit": 1500000,
+          "limit_type": "monthly"
+        }
+      },
       "long_term_care": {
         "total_rate": "0.0123",
         "employee_share": "0.5"
@@ -4262,6 +4381,16 @@
           "difference": 50000
         }
       ],
+      "standard_bonus_limit": {
+        "health": {
+          "limit": 5400000,
+          "limit_type": "annual"
+        },
+        "pension": {
+          "limit": 1500000,
+          "limit_type": "monthly"
+        }
+      },
       "long_term_care": {
         "total_rate": "0.0123",
         "employee_share": "0.5"
@@ -4391,6 +4520,16 @@
           "difference": 50000
         }
       ],
+      "standard_bonus_limit": {
+        "health": {
+          "limit": 5400000,
+          "limit_type": "annual"
+        },
+        "pension": {
+          "limit": 1500000,
+          "limit_type": "monthly"
+        }
+      },
       "long_term_care": {
         "total_rate": "0.0113",
         "employee_share": "0.5"
@@ -4520,6 +4659,16 @@
           "difference": 50000
         }
       ],
+      "standard_bonus_limit": {
+        "health": {
+          "limit": 5400000,
+          "limit_type": "annual"
+        },
+        "pension": {
+          "limit": 1500000,
+          "limit_type": "monthly"
+        }
+      },
       "long_term_care": {
         "total_rate": "0.0119",
         "employee_share": "0.5"
@@ -4833,6 +4982,16 @@
           "difference": 50000
         }
       ],
+      "standard_bonus_limit": {
+        "health": {
+          "limit": 5400000,
+          "limit_type": "annual"
+        },
+        "pension": {
+          "limit": 1500000,
+          "limit_type": "monthly"
+        }
+      },
       "long_term_care": {
         "total_rate": "0.0150",
         "employee_share": "0.5"
@@ -5146,6 +5305,16 @@
           "difference": 50000
         }
       ],
+      "standard_bonus_limit": {
+        "health": {
+          "limit": 5400000,
+          "limit_type": "annual"
+        },
+        "pension": {
+          "limit": 1500000,
+          "limit_type": "monthly"
+        }
+      },
       "long_term_care": {
         "total_rate": "0.0151",
         "employee_share": "0.5"
@@ -5459,6 +5628,16 @@
           "difference": 50000
         }
       ],
+      "standard_bonus_limit": {
+        "health": {
+          "limit": 5400000,
+          "limit_type": "annual"
+        },
+        "pension": {
+          "limit": 1500000,
+          "limit_type": "monthly"
+        }
+      },
       "long_term_care": {
         "total_rate": "0.0155",
         "employee_share": "0.5"
@@ -5777,6 +5956,16 @@
           "difference": 50000
         }
       ],
+      "standard_bonus_limit": {
+        "health": {
+          "limit": 5400000,
+          "limit_type": "annual"
+        },
+        "pension": {
+          "limit": 1500000,
+          "limit_type": "monthly"
+        }
+      },
       "long_term_care": {
         "total_rate": "0.0155",
         "employee_share": "0.5"
@@ -6101,6 +6290,16 @@
           "difference": 50000
         }
       ],
+      "standard_bonus_limit": {
+        "health": {
+          "limit": 5400000,
+          "limit_type": "annual"
+        },
+        "pension": {
+          "limit": 1500000,
+          "limit_type": "monthly"
+        }
+      },
       "long_term_care": {
         "total_rate": "0.0172",
         "employee_share": "0.5"
@@ -6430,6 +6629,16 @@
           "difference": 50000
         }
       ],
+      "standard_bonus_limit": {
+        "health": {
+          "limit": 5400000,
+          "limit_type": "annual"
+        },
+        "pension": {
+          "limit": 1500000,
+          "limit_type": "monthly"
+        }
+      },
       "long_term_care": {
         "total_rate": "0.0158",
         "employee_share": "0.5"
@@ -6759,6 +6968,16 @@
           "difference": 50000
         }
       ],
+      "standard_bonus_limit": {
+        "health": {
+          "limit": 5730000,
+          "limit_type": "annual"
+        },
+        "pension": {
+          "limit": 1500000,
+          "limit_type": "monthly"
+        }
+      },
       "long_term_care": {
         "total_rate": "0.0158",
         "employee_share": "0.5"
@@ -7083,6 +7302,16 @@
           "difference": 50000
         }
       ],
+      "standard_bonus_limit": {
+        "health": {
+          "limit": 5730000,
+          "limit_type": "annual"
+        },
+        "pension": {
+          "limit": 1500000,
+          "limit_type": "monthly"
+        }
+      },
       "long_term_care": {
         "total_rate": "0.0165",
         "employee_share": "0.5"
@@ -7407,6 +7636,16 @@
           "difference": 50000
         }
       ],
+      "standard_bonus_limit": {
+        "health": {
+          "limit": 5730000,
+          "limit_type": "annual"
+        },
+        "pension": {
+          "limit": 1500000,
+          "limit_type": "monthly"
+        }
+      },
       "long_term_care": {
         "total_rate": "0.0157",
         "employee_share": "0.5"
@@ -7731,6 +7970,16 @@
           "difference": 50000
         }
       ],
+      "standard_bonus_limit": {
+        "health": {
+          "limit": 5730000,
+          "limit_type": "annual"
+        },
+        "pension": {
+          "limit": 1500000,
+          "limit_type": "monthly"
+        }
+      },
       "long_term_care": {
         "total_rate": "0.0173",
         "employee_share": "0.5"
@@ -8070,6 +8319,16 @@
           "difference": 50000
         }
       ],
+      "standard_bonus_limit": {
+        "health": {
+          "limit": 5730000,
+          "limit_type": "annual"
+        },
+        "pension": {
+          "limit": 1500000,
+          "limit_type": "monthly"
+        }
+      },
       "long_term_care": {
         "total_rate": "0.0179",
         "employee_share": "0.5"
@@ -8409,6 +8668,16 @@
           "difference": 50000
         }
       ],
+      "standard_bonus_limit": {
+        "health": {
+          "limit": 5730000,
+          "limit_type": "annual"
+        },
+        "pension": {
+          "limit": 1500000,
+          "limit_type": "monthly"
+        }
+      },
       "long_term_care": {
         "total_rate": "0.0180",
         "employee_share": "0.5"
@@ -8748,6 +9017,16 @@
           "difference": 50000
         }
       ],
+      "standard_bonus_limit": {
+        "health": {
+          "limit": 5730000,
+          "limit_type": "annual"
+        },
+        "pension": {
+          "limit": 1500000,
+          "limit_type": "monthly"
+        }
+      },
       "long_term_care": {
         "total_rate": "0.0164",
         "employee_share": "0.5"
@@ -9087,6 +9366,16 @@
           "difference": 50000
         }
       ],
+      "standard_bonus_limit": {
+        "health": {
+          "limit": 5730000,
+          "limit_type": "annual"
+        },
+        "pension": {
+          "limit": 1500000,
+          "limit_type": "monthly"
+        }
+      },
       "long_term_care": {
         "total_rate": "0.0182",
         "employee_share": "0.5"
@@ -9432,6 +9721,16 @@
           "difference": 50000
         }
       ],
+      "standard_bonus_limit": {
+        "health": {
+          "limit": 5730000,
+          "limit_type": "annual"
+        },
+        "pension": {
+          "limit": 1500000,
+          "limit_type": "monthly"
+        }
+      },
       "long_term_care": {
         "total_rate": "0.0160",
         "employee_share": "0.5"
@@ -9797,6 +10096,16 @@
           "difference": 50000
         }
       ],
+      "standard_bonus_limit": {
+        "health": {
+          "limit": 5730000,
+          "limit_type": "annual"
+        },
+        "pension": {
+          "limit": 1500000,
+          "limit_type": "monthly"
+        }
+      },
       "long_term_care": {
         "total_rate": "0.0159",
         "employee_share": "0.5"
@@ -10161,6 +10470,16 @@
           "difference": 50000
         }
       ],
+      "standard_bonus_limit": {
+        "health": {
+          "limit": 5730000,
+          "limit_type": "annual"
+        },
+        "pension": {
+          "limit": 1500000,
+          "limit_type": "monthly"
+        }
+      },
       "long_term_care": {
         "total_rate": "0.0162",
         "employee_share": "0.5"

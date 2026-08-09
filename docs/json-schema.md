@@ -99,6 +99,8 @@
 | キー | ある年 |
 |---|---|
 | `long_term_care` | 2000 年〜（介護保険の創設） |
+| `standard_bonus_limit` | 2003 年〜（総報酬制）。`{"health": {limit, limit_type}, "pension": {…}}` |
+| `special_bonus_premium` | 〜2002 年（総報酬制より前）。`{"health": {employee_rate, employer_rate}, "pension": {…}}` |
 | `special_income_tax` | 2013 年〜。**キーがある年は必ず配列**で、2013〜2026 年は 1 件（復興特別所得税）、2027 年〜は 2 件（復興特別所得税・防衛特別所得税） |
 | `child_care_support` | 2026 年〜（子ども・子育て支援金） |
 | `income_tax_reduction` / `resident_tax_reduction` | 減税措置があった年のみ |
@@ -110,6 +112,11 @@
 
 減税措置は定率と定額のどちらか一方。`rate` と `cap` が入っていれば定率
 （`min(floor(税額 × rate), cap)`）、`fixed` が入っていれば定額。
+
+`standard_bonus_limit` と `special_bonus_premium` は**排他**で、同じ年に両方が現れることはない。
+2003 年 4 月の総報酬制で賞与の扱いが入れ替わったため（[`bonus-calculation.md`](./bonus-calculation.md)）。
+`limit_type` は `"monthly"`（賞与を受けた月ごと）か `"annual"`（年度累計）で、**上限の当たり方が
+変わる**。賞与なしで計算する限りどちらのキーも使わないので、`burden_table.csv` の再現には要らない。
 
 ## 使い方
 

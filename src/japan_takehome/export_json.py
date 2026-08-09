@@ -122,6 +122,27 @@ def _year_entry(system_data: SystemData, year: int) -> dict[str, Any]:
         ],
     }
 
+    # 賞与の扱いは 2003 年 4 月の総報酬制で入れ替わる。どちらか一方のキーだけが現れる。
+    bonus_limits = {
+        scheme: limit
+        for scheme in SCHEMES
+        if (limit := system_data.standard_bonus_limit.get((year, scheme))) is not None
+    }
+    if bonus_limits:
+        entry["standard_bonus_limit"] = {
+            scheme: {"limit": limit.limit, "limit_type": limit.limit_type} for scheme, limit in bonus_limits.items()
+        }
+    special_bonuses = {
+        scheme: premium
+        for scheme in SCHEMES
+        if (premium := system_data.special_bonus_premium.get((year, scheme))) is not None
+    }
+    if special_bonuses:
+        entry["special_bonus_premium"] = {
+            scheme: {"employee_rate": _rate(premium.employee_rate), "employer_rate": _rate(premium.employer_rate)}
+            for scheme, premium in special_bonuses.items()
+        }
+
     care = system_data.long_term_care.get(year)
     if care is not None:
         entry["long_term_care"] = {"total_rate": _rate(care.total_rate), "employee_share": _rate(care.employee_share)}
@@ -170,6 +191,8 @@ def all_records(system_data: SystemData) -> dict[str, Sequence[Record]]:
         "child_care_contribution_rate": list(system_data.child_care_contribution.values()),
         "child_care_support_levy": list(system_data.child_care_support.values()),
         "long_term_care_rate": list(system_data.long_term_care.values()),
+        "standard_bonus_limit": list(system_data.standard_bonus_limit.values()),
+        "special_bonus_premium": list(system_data.special_bonus_premium.values()),
         "remuneration_grades": list(system_data.remuneration_boundaries),
         "remuneration_tables_health": list(system_data.remuneration_tables["health"]),
         "remuneration_tables_pension": list(system_data.remuneration_tables["pension"]),
