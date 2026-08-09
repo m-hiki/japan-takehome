@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 
+from japan_takehome.models.result import BurdenRow
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MAX_LINE_LENGTH = 120
 """1 行の文字数の上限（`CLAUDE.md`）。表の行は折り返せないため対象外。"""
@@ -141,6 +143,46 @@ class TestRawSchema:
         stale = sorted(self._documented_columns() - actual)
 
         assert not stale, f"docs/raw-schema.md に実在しない列がある: {stale}"
+
+
+class TestDatasetColumns:
+    """`docs/dataset-columns.md` が `BurdenRow` の実際のフィールドと一致することを検査する。
+
+    `TestRawSchema` の出力側の対。データセットの利用者はこの表を読んで列を解釈するため、
+    `BurdenRow` に列を足して表を直し忘れると、仕様書だけが古いまま残って気づけない
+    （Issue #67 で `basic_deduction_*` を足したときの経路）。
+    """
+
+    SCHEMA = REPO_ROOT / "docs" / "dataset-columns.md"
+    OTHER_FILE_HEADING = "## remuneration_grades_expanded.csv"
+    """burden_table の列定義はこの見出しより前。以降は別ファイルの列やグラフのラベル対応が続く。"""
+
+    @classmethod
+    def _documented_columns(cls) -> list[str]:
+        """burden_table の表の 1 列目に現れる列名を、書かれている順に集める。"""
+        columns: list[str] = []
+        for _, line in _lines_outside_code_fence(cls.SCHEMA):
+            if line.startswith(cls.OTHER_FILE_HEADING):
+                break
+            match = re.match(r"\|\s*`(\w+)`\s*\|", line)
+            if match:
+                columns.append(match.group(1))
+        return columns
+
+    def test_BurdenRowの全フィールドが表に載っている(self) -> None:
+        missing = [field for field in BurdenRow.model_fields if field not in set(self._documented_columns())]
+
+        assert not missing, f"docs/dataset-columns.md に記載のない列: {missing}"
+
+    def test_表に実在しない列を載せていない(self) -> None:
+        stale = [column for column in self._documented_columns() if column not in BurdenRow.model_fields]
+
+        assert not stale, f"docs/dataset-columns.md に実在しない列がある: {stale}"
+
+    def test_表の並びがBurdenRowの定義順と一致する(self) -> None:
+        # CSV / parquet の列順は `BurdenRow` の定義順そのものだと表の前文が約束している。
+        # 末尾に足す限り並びは変わらないため、ずれたら表への追記位置が間違っている。
+        assert self._documented_columns() == list(BurdenRow.model_fields)
 
 
 def test_端数処理の一覧が実在する関数を指している() -> None:

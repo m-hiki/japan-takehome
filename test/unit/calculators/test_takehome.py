@@ -456,19 +456,62 @@ class TestBasicDeductionColumns:
                 assert row.basic_deduction_income_tax == expected.income_tax, f"{year} 年・{income:,} 円"
                 assert row.basic_deduction_resident_tax == expected.resident_tax, f"{year} 年・{income:,} 円"
 
-    def test_控除の総額から課税所得を復元できる(self, system_data: SystemData) -> None:
+    @pytest.mark.parametrize("scheme", ["income_tax", "resident_tax"])
+    def test_控除の総額から課税所得を復元できる(self, system_data: SystemData, scheme: str) -> None:
         # 逆算（年収 − 課税所得）では 1,000 円未満切捨てぶんがずれるため、この向きでしか一致しない。
+        # 所得税と住民税で基礎控除の額が違うので、片方だけ通っても両方が正しいとは言えない。
         for year in system_data.available_years:
             system = system_data.for_year(year)
             for income in TARGET_INCOMES:
                 row = calculate_burden(system, income)
-                deductions = row.salary_income_deduction + row.social_insurance_total + row.basic_deduction_income_tax
+                basic_deduction = getattr(row, f"basic_deduction_{scheme}")
+                deductions = row.salary_income_deduction + row.social_insurance_total + basic_deduction
                 remainder = max(row.annual_income - deductions, 0)
 
-                assert row.taxable_income_for_income_tax == remainder // 1_000 * 1_000, f"{year} 年・{income:,} 円"
+                assert getattr(row, f"taxable_income_for_{scheme}") == remainder // 1_000 * 1_000, (
+                    f"{year} 年・{income:,} 円"
+                )
+
+    def test_控除が年収を上回る帯では課税所得が0で下げ止まる(self, system_data: SystemData) -> None:
+        # 復元の式が `max(..., 0)` を必要とする理由。負の課税所得を出さないことを直接押さえる。
+        # 所得税の基礎控除のほうが大きいため、住民税だけ課税所得が残る年収帯がある。
+        row = calculate_burden(system_data.for_year(2025), 1_500_000)
+
+        assert row.salary_income_deduction + row.social_insurance_total + row.basic_deduction_income_tax > 1_500_000
+        assert row.taxable_income_for_income_tax == 0
+        assert row.income_tax == 0
+        assert row.taxable_income_for_resident_tax > 0
+
+    def test_課税所得が負になる行が1つもない(self, system_data: SystemData) -> None:
+        for year in system_data.available_years:
+            for income in TARGET_INCOMES:
+                row = calculate_burden(system_data.for_year(year), income)
+
+                assert row.taxable_income_for_income_tax >= 0, f"{year} 年・{income:,} 円（所得税）"
+                assert row.taxable_income_for_resident_tax >= 0, f"{year} 年・{income:,} 円（住民税）"
 
     def test_住民税の基礎控除は所得税と額が違う年がある(self, system_data: SystemData) -> None:
         # 2 つの列を持つ理由そのもの。同じ値なら 1 列で足りてしまう。
         row = calculate_burden(system_data.for_year(2025), 5_000_000)
 
         assert row.basic_deduction_income_tax != row.basic_deduction_resident_tax
+
+    @pytest.mark.parametrize(
+        ("year", "income_tax", "resident_tax"),
+        [
+            (2007, 380_000, 330_000),  # 1995〜2019 年分は所得制限なしの定額
+            (2020, 480_000, 430_000),  # 令和2年分の引上げ（住民税は令和3年度分）
+            (2025, 680_000, 430_000),  # 合計所得 356 万円 → 336 万超 489 万以下の上乗せ区分
+            (2026, 1_040_000, 430_000),  # 令和8年分 本則 62 万 + 特例加算 42 万
+        ],
+    )
+    def test_年ごとの基礎控除の実額(
+        self, system_data: SystemData, year: int, income_tax: int, resident_tax: int
+    ) -> None:
+        # 他のテストは «実装が引いた区分と一致する» という自己整合しか見ないため、
+        # 区分の選び方が 1 段ずれても通ってしまう。年収 500 万円（合計所得金額は
+        # 給与所得控除の改正で年により変わる）の実額をここで固定する。
+        row = calculate_burden(system_data.for_year(year), 5_000_000)
+
+        assert row.basic_deduction_income_tax == income_tax
+        assert row.basic_deduction_resident_tax == resident_tax

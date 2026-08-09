@@ -325,6 +325,9 @@ def _income_tax_steps(system: YearSystem, row: BurdenRow, total_income: int) -> 
 
 def _resident_tax_steps(system: YearSystem, row: BurdenRow, total_income: int) -> Iterator[Step]:
     basic = find_basic_deduction(system.basic_deduction, total_income)
+    # 出力列の照合は非課税判定より前に済ませる。非課税の行は表に基礎控除が現れないまま
+    # 早期 return するため、後ろに置くと 1 度も照合されない列が出てしまう。
+    _check("基礎控除（住民税）", row.basic_deduction_resident_tax, basic.resident_tax)
     exemption = system.resident_tax_exemption
     taxable = row.taxable_income_for_resident_tax
     levy = calculate_income_levy(system.resident_tax_brackets, taxable)
@@ -355,7 +358,6 @@ def _resident_tax_steps(system: YearSystem, row: BurdenRow, total_income: int) -
         return
 
     yield Step("基礎控除（住民税）", "所得税とは別の額", _yen(basic.resident_tax))
-    _check("基礎控除（住民税）", row.basic_deduction_resident_tax, basic.resident_tax)
     yield Step(
         "課税所得（住民税）",
         f"floor_1000({_yen(row.annual_income)} − {_yen(row.salary_income_deduction)}"
@@ -390,10 +392,14 @@ def _reduction_formula(rate: Decimal, cap: int, base: int) -> str:
     return "定額（税額が足りなければ税額が限度）"
 
 
-def _check(label: str, expected: int, actual: int) -> None:
-    """表から再合成した値が `calculate_burden` の出力と一致することを確かめる。"""
-    if expected != actual:
-        raise ValueError(f"{label}の検算表が実装と一致しない: 実装 {expected:,} / 表 {actual:,}")
+def _check(label: str, from_row: int, from_table: int) -> None:
+    """表から再合成した値が `calculate_burden` の出力と一致することを確かめる。
+
+    引数は「実装が出した値」「表から組み立てた値」の順。`expected` / `actual` という名前だと
+    どちらが実装側か読み取れず、呼び出しで取り違えやすいため役割で名付けている。
+    """
+    if from_row != from_table:
+        raise ValueError(f"{label}の検算表が実装と一致しない: 実装 {from_row:,} / 表 {from_table:,}")
 
 
 def _case_steps(system: YearSystem, row: BurdenRow, bonuses: tuple[int, ...] = ()) -> list[Step]:
