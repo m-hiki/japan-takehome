@@ -6,6 +6,7 @@ import pytest
 
 from japan_takehome.calculators.social_insurance import (
     MONTHS_PER_YEAR,
+    calculate_bonus_premium,
     calculate_child_care_contribution,
     calculate_child_care_support,
     calculate_child_care_support_employer,
@@ -23,6 +24,8 @@ from japan_takehome.calculators.social_insurance import (
     calculate_pension_insurance_total,
     calculate_workers_accident_insurance,
     find_standard_remuneration,
+    special_bonus_amounts,
+    standard_bonus_amounts,
 )
 from japan_takehome.loaders.raw import SystemData
 from japan_takehome.models.conditions import TARGET_INCOMES
@@ -34,6 +37,7 @@ from japan_takehome.models.system import (
     LongTermCareRate,
     PensionRate,
     RemunerationGrade,
+    StandardBonusLimit,
     WorkersAccidentRate,
 )
 
@@ -364,3 +368,48 @@ class TestLongTermCare:
                 employer = calculate_long_term_care_employer(system.long_term_care, standard)
 
                 assert employee + employer == total, f"{year} 年・年収 {income:,} 円でずれる"
+
+
+def _limit(limit_type: str, limit: int = 1_500_000) -> StandardBonusLimit:
+    return StandardBonusLimit(year=2019, scheme="pension", limit=limit, limit_type=limit_type, source=SOURCE)
+
+
+class TestBonusBase:
+    """賞与の賦課標準（標準賞与額・特別保険料）。"""
+
+    def test_標準賞与額は1000円未満を切り捨てる(self) -> None:
+        assert standard_bonus_amounts([1_000_999], _limit("annual", 10_000_000)) == (1_000_000,)
+
+    def test_月ごとの上限は支給ごとに頭打ちになる(self) -> None:
+        # 450 万円を 1 回で受けると 150 万円までだが、2 回に分ければ各回が上限まで使える。
+        assert standard_bonus_amounts([4_500_000], _limit("monthly")) == (1_500_000,)
+        assert standard_bonus_amounts([2_250_000, 2_250_000], _limit("monthly")) == (1_500_000, 1_500_000)
+
+    def test_年度累計の上限は支給順に使い切る(self) -> None:
+        # 1 回目で 400 万円使うと、2 回目に残るのは 140 万円だけ。
+        assert standard_bonus_amounts([4_000_000, 3_000_000], _limit("annual", 5_400_000)) == (4_000_000, 1_400_000)
+
+    def test_年度累計の上限を使い切ると以降は0になる(self) -> None:
+        assert standard_bonus_amounts([5_400_000, 1_000_000], _limit("annual", 5_400_000)) == (5_400_000, 0)
+
+    def test_年度累計は払い方によらず合計が変わらない(self) -> None:
+        limit = _limit("annual", 5_400_000)
+        assert sum(standard_bonus_amounts([6_000_000], limit)) == 5_400_000
+        assert sum(standard_bonus_amounts([3_000_000, 3_000_000], limit)) == 5_400_000
+
+    def test_特別保険料の賦課標準は100円未満を切り捨てる(self) -> None:
+        # 標準賞与額（1,000 円未満切り捨て）とは単位が違う。
+        assert special_bonus_amounts([1_000_999]) == (1_000_900,)
+
+    def test_特別保険料に上限はない(self) -> None:
+        assert special_bonus_amounts([10_000_000]) == (10_000_000,)
+
+
+class TestBonusPremium:
+    def test_支給ごとに丸めてから合算する(self) -> None:
+        # 1,001,000 × 4.95% = 49,549.5 → 支給ごとに丸めると 49,550 円が 2 回で 99,100 円。
+        # 合算してから丸めると 2,002,000 × 4.95% = 99,099 円になり 1 円ずれる。
+        assert calculate_bonus_premium([1_001_000, 1_001_000], Decimal("0.0495")) == 99_100
+
+    def test_賞与がなければ0になる(self) -> None:
+        assert calculate_bonus_premium([], Decimal("0.0495")) == 0

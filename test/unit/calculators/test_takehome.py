@@ -270,3 +270,94 @@ class TestConditions:
             )
 
             assert parts == row.social_insurance_total, f"{year} 年の内訳が合計と合わない"
+
+
+class TestBonus:
+    """賞与を渡したときの社会保険料（`docs/bonus-calculation.md`）。
+
+    月給が同じになる年収の組で賞与あり・なしを比べ、差が賞与分になることを見る。
+    """
+
+    def test_賞与を渡さなければ既定と完全に一致する(self, system_data: SystemData) -> None:
+        system = system_data.for_year(2025)
+
+        assert calculate_burden(system, 5_000_000, bonuses=()) == calculate_burden(system, 5_000_000)
+
+    def test_月給は年収から賞与を除いて求める(self, system_data: SystemData) -> None:
+        system = system_data.for_year(2025)
+        row = calculate_burden(system, 6_000_000, bonuses=(1_000_000,))
+
+        assert row.monthly_income == 416_666  # (600 万 − 100 万) ÷ 12
+        assert row.monthly_income == calculate_burden(system, 5_000_000).monthly_income
+
+    def test_厚生年金の上限は支給月ごとに効く(self, system_data: SystemData) -> None:
+        # 賞与 450 万円。1 回で受けると標準賞与額は 150 万円で頭打ちだが、
+        # 225 万円ずつ 2 回なら各回が 150 万円まで使えて合計 300 万円になる。
+        system = system_data.for_year(2019)
+        once = calculate_burden(system, 12_264_000, bonuses=(4_500_000,))
+        twice = calculate_burden(system, 12_264_000, bonuses=(2_250_000, 2_250_000))
+
+        assert twice.pension_insurance - once.pension_insurance == 137_250  # 150 万 × 18.3% ÷ 2
+        # 健康保険は年度累計 573 万円なのでどちらも上限に届かず、払い方で変わらない。
+        assert twice.health_insurance == once.health_insurance
+
+    def test_健康保険の上限は2007年に月ごとから年度累計へ変わる(self, system_data: SystemData) -> None:
+        # 賞与 300 万円を 1 回。2006 年は月ごと 200 万円で切られ、2007 年は年度累計 540 万円に収まる。
+        in_2006 = calculate_burden(system_data.for_year(2006), 8_000_000, bonuses=(3_000_000,))
+        in_2007 = calculate_burden(system_data.for_year(2007), 8_000_000, bonuses=(3_000_000,))
+        base_2006 = calculate_burden(system_data.for_year(2006), 5_000_000)
+        base_2007 = calculate_burden(system_data.for_year(2007), 5_000_000)
+
+        # 健康保険料率は両年とも 8.2% で同じなので、差は上限の効き方だけによる。
+        assert in_2006.health_insurance - base_2006.health_insurance == 82_000  # 200 万 × 8.2% ÷ 2
+        assert in_2007.health_insurance - base_2007.health_insurance == 123_000  # 300 万 × 8.2% ÷ 2
+
+    def test_総報酬制より前は特別保険料になる(self, system_data: SystemData) -> None:
+        system = system_data.for_year(2001)
+        base = calculate_burden(system, 5_000_000)
+        row = calculate_burden(system, 6_000_000, bonuses=(1_000_000,))
+
+        # 千分の十。健康保険は本人分の 5 分の 2 が免除されるため本人 3 / 事業主 5 になる。
+        assert row.health_insurance - base.health_insurance == 3_000
+        assert row.employer_health_insurance - base.employer_health_insurance == 5_000
+        # 厚生年金は免除がなく労使折半（各 千分の五）。
+        assert row.pension_insurance - base.pension_insurance == 5_000
+        assert row.employer_pension_insurance - base.employer_pension_insurance == 5_000
+        # 雇用保険は賃金総額なので期間によらず賞与額そのものに掛かる。
+        assert row.employment_insurance - base.employment_insurance == 6_000  # 100 万 × 0.6%
+
+    def test_総報酬制より前は介護保険料と拠出金が賞与に乗らない(self, system_data: SystemData) -> None:
+        conditions = DEFAULT_CONDITIONS.model_copy(update={"has_long_term_care_insurance": True})
+        system = system_data.for_year(2001, conditions)
+        base = calculate_burden(system, 5_000_000, conditions)
+        row = calculate_burden(system, 6_000_000, conditions, bonuses=(1_000_000,))
+
+        assert system.long_term_care is not None  # 2001 年に介護保険はある（賦課標準が月額だけ）
+        assert row.long_term_care_insurance == base.long_term_care_insurance
+        assert row.employer_child_care_contribution == base.employer_child_care_contribution
+
+    def test_2003年から本則の料率が賞与に掛かる(self, system_data: SystemData) -> None:
+        # 2002 年は特別保険料 千分の十、2003 年は月額と同じ健康保険料率（8.2%）。
+        in_2002 = calculate_burden(system_data.for_year(2002), 6_000_000, bonuses=(1_000_000,))
+        base_2002 = calculate_burden(system_data.for_year(2002), 5_000_000)
+        in_2003 = calculate_burden(system_data.for_year(2003), 6_000_000, bonuses=(1_000_000,))
+        base_2003 = calculate_burden(system_data.for_year(2003), 5_000_000)
+
+        assert in_2002.health_insurance - base_2002.health_insurance == 3_000  # 100 万 × 千分の三
+        assert in_2003.health_insurance - base_2003.health_insurance == 41_000  # 100 万 × 8.2% ÷ 2
+
+    def test_全収録年で賞与を計算できる(self, system_data: SystemData) -> None:
+        # 上限側か特別保険料側のどちらかが必ずあること（データの入れ忘れ検出）。
+        for year in system_data.available_years:
+            row = calculate_burden(system_data.for_year(year), 6_000_000, bonuses=(1_000_000,))
+
+            assert row.health_insurance > 0, f"{year} 年で健康保険料が 0 になる"
+
+    @pytest.mark.parametrize("bonuses", [(0,), (-1,), (500_000, 0)])
+    def test_賞与額が正でなければエラー(self, system_data: SystemData, bonuses: tuple[int, ...]) -> None:
+        with pytest.raises(ValueError, match="賞与額は正の値"):
+            calculate_burden(system_data.for_year(2025), 5_000_000, bonuses=bonuses)
+
+    def test_賞与が年収以上ならエラー(self, system_data: SystemData) -> None:
+        with pytest.raises(ValueError, match="年収"):
+            calculate_burden(system_data.for_year(2025), 5_000_000, bonuses=(5_000_000,))

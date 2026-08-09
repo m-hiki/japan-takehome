@@ -22,6 +22,11 @@ from japan_takehome.calculators.resident_tax import (
     is_income_levy_exempt,
 )
 from japan_takehome.calculators.rounding import floor_to
+from japan_takehome.calculators.social_insurance import (
+    calculate_bonus_premium,
+    special_bonus_amounts,
+    standard_bonus_amounts,
+)
 from japan_takehome.calculators.takehome import calculate_burden
 from japan_takehome.configs.log import logger
 from japan_takehome.loaders.raw import SystemData, load_system_data
@@ -42,6 +47,8 @@ class Case:
     income: int
     focus: str
     area_grade: int = 1
+    bonuses: tuple[int, ...] = ()
+    """賞与額の並び（1 要素が同じ月に受けた賞与の合計）。空なら賞与なし。"""
 
 
 CASES: tuple[Case, ...] = (
@@ -58,6 +65,27 @@ CASES: tuple[Case, ...] = (
         1_000_000,
         "2 級地では均等割だけが課される（均等割の限度額は超えたが所得割の限度額は超えていない帯）",
         area_grade=2,
+    ),
+    Case(
+        2001,
+        6_000_000,
+        "総報酬制より前の賞与（特別保険料 千分の十）。健康保険は本人分の 5 分の 2 が免除され"
+        "本人 千分の三・事業主 千分の五になる。介護保険料と拠出金は賞与に乗らない",
+        bonuses=(1_000_000,),
+    ),
+    Case(
+        2019,
+        12_264_000,
+        "賞与を年 1 回で受けた場合。厚生年金の上限は支給月ごとなので 150 万円で頭打ちになる"
+        "（同額を 2 回に分ければ各回が上限まで使えて 300 万円が賦課対象になる）",
+        bonuses=(4_500_000,),
+    ),
+    Case(
+        2025,
+        6_500_000,
+        "賞与を夏・冬の 2 回で受けた場合。健康保険の上限は年度累計 573 万円で届かず、"
+        "厚生年金の上限は支給月ごと 150 万円でこれも届かない（上限が効かない普通の帯）",
+        bonuses=(750_000, 750_000),
     ),
 )
 """検算ベクトルに載せる組み合わせ。**それぞれ違う分岐を通る**ものを選んである。"""
@@ -91,28 +119,88 @@ def _exact(value: Decimal) -> str:
     return f"{value.normalize():f}"
 
 
-def _social_insurance_steps(system: YearSystem, row: BurdenRow) -> Iterator[Step]:
+def _bonus_steps(system: YearSystem, bonuses: tuple[int, ...]) -> Iterator[Step]:
+    """賞与に係る保険料の内訳。2003 年の総報酬制を境に賦課の仕組みが変わる。
+
+    上限の当たり方が支給ごとに違うため、支給 1 回ずつを行にする。
+    """
+    listed = " + ".join(_yen(bonus) for bonus in bonuses)
+    yield Step("賞与", "支給ごとの額（同じ月の分は合算済み）", listed)
+
+    if system.health_bonus_limit and system.pension_bonus_limit:
+        for scheme, limit, rate in (
+            ("健康保険", system.health_bonus_limit, system.health_insurance),
+            ("厚生年金", system.pension_bonus_limit, system.pension),
+        ):
+            amounts = standard_bonus_amounts(bonuses, limit)
+            unit = "支給月ごと" if limit.limit_type == "monthly" else "年度累計"
+            yield Step(
+                f"標準賞与額（{scheme}）",
+                f"floor_1000(賞与) に上限 {_yen(limit.limit)}（{unit}）を適用",
+                " + ".join(_yen(amount) for amount in amounts),
+            )
+            yield Step(
+                f"賞与の保険料（{scheme}）",
+                f"Σ round(標準賞与額 × {_rate(rate.total_rate)} × {rate.employee_share})",
+                _yen(calculate_bonus_premium(amounts, rate.total_rate * rate.employee_share)),
+            )
+    elif system.health_special_bonus and system.pension_special_bonus:
+        amounts = special_bonus_amounts(bonuses)
+        yield Step("特別保険料の賦課標準", "floor_100(賞与)（上限なし）", " + ".join(_yen(a) for a in amounts))
+        for scheme, premium in (
+            ("健康保険", system.health_special_bonus),
+            ("厚生年金", system.pension_special_bonus),
+        ):
+            yield Step(
+                f"賞与の保険料（{scheme}）",
+                f"Σ round(賦課標準 × {_rate(premium.employee_rate)})",
+                _yen(calculate_bonus_premium(amounts, premium.employee_rate)),
+            )
+
+    yield Step(
+        "賞与の保険料（雇用保険）",
+        f"Σ round(賞与 × {_rate(system.employment_insurance.employee_rate)})（賃金総額なので上限なし）",
+        _yen(calculate_bonus_premium(bonuses, system.employment_insurance.employee_rate)),
+    )
+
+
+def _social_insurance_steps(system: YearSystem, row: BurdenRow, bonuses: tuple[int, ...] = ()) -> Iterator[Step]:
     health = system.health_insurance
     pension = system.pension
     employment = system.employment_insurance
     standard_health = _yen(row.standard_remuneration_health)
-    yield Step("月収", f"{_yen(row.annual_income)} ÷ 12（円未満切捨て）", _yen(row.monthly_income))
+    if bonuses:
+        yield Step(
+            "月収",
+            f"({_yen(row.annual_income)} − {_yen(sum(bonuses))}) ÷ 12（円未満切捨て）",
+            _yen(row.monthly_income),
+        )
+    else:
+        yield Step("月収", f"{_yen(row.annual_income)} ÷ 12（円未満切捨て）", _yen(row.monthly_income))
     yield Step("標準報酬月額（健康保険）", "月収を等級表に当てはめる", standard_health)
     yield Step("標準報酬月額（厚生年金）", "月収を等級表に当てはめる", _yen(row.standard_remuneration_pension))
+    if bonuses:
+        yield from _bonus_steps(system, bonuses)
+
+    def _with_bonus(scheme: str) -> str:
+        """賞与ありのとき、月額分の式に賞与分を足したことを示す。"""
+        return f" + 賞与の保険料（{scheme}）" if bonuses else ""
+
     yield Step(
         f"健康保険料（{health.prefecture}）",
-        f"round({standard_health} × {_rate(health.total_rate)} × {health.employee_share}) × 12",
+        f"round({standard_health} × {_rate(health.total_rate)} × {health.employee_share}) × 12"
+        f"{_with_bonus('健康保険')}",
         _yen(row.health_insurance),
     )
     yield Step(
         "厚生年金保険料",
         f"round({_yen(row.standard_remuneration_pension)} × {_rate(pension.total_rate)}"
-        f" × {pension.employee_share}) × 12",
+        f" × {pension.employee_share}) × 12{_with_bonus('厚生年金')}",
         _yen(row.pension_insurance),
     )
     yield Step(
         "雇用保険料",
-        f"round({_yen(row.monthly_income)} × {_rate(employment.employee_rate)}) × 12",
+        f"round({_yen(row.monthly_income)} × {_rate(employment.employee_rate)}) × 12{_with_bonus('雇用保険')}",
         _yen(row.employment_insurance),
     )
     levy = system.child_care_support
@@ -248,10 +336,10 @@ def _check(label: str, expected: int, actual: int) -> None:
         raise ValueError(f"{label}の検算表が実装と一致しない: 実装 {expected:,} / 表 {actual:,}")
 
 
-def _case_steps(system: YearSystem, row: BurdenRow) -> list[Step]:
+def _case_steps(system: YearSystem, row: BurdenRow, bonuses: tuple[int, ...] = ()) -> list[Step]:
     total_income = row.annual_income - row.salary_income_deduction
     steps = [
-        *_social_insurance_steps(system, row),
+        *_social_insurance_steps(system, row, bonuses),
         *_income_tax_steps(system, row, total_income),
         *_resident_tax_steps(system, row, total_income),
         Step(
@@ -279,27 +367,32 @@ PREAMBLE = """# 検算ベクトル
 再実装の手順は [`reimplementation.md`](./reimplementation.md) を参照。
 
 条件は Issue #1 の固定条件（東京都特別区・1 級地・協会けんぽ・40 歳未満・正社員・扶養なし・配偶者なし・賞与なし）。
-見出しに級地が書いてあるものだけ、その級地に読み替える。
+見出しに級地や賞与が書いてあるものだけ、そのように読み替える。
 `floor` は円未満切捨て、`floor_1000` は 1,000 円未満切捨て、`floor_100` は 100 円未満切捨て、
 `round` は円未満四捨五入を表す。
 
-**ここに載っているのは 9 件だけで、網羅ではない。**全 512 行の突き合わせには
+**ここに載っているのは {count} 件だけで、網羅ではない。**全 512 行の突き合わせには
 [`data/generated/burden_table.csv`](../data/generated/burden_table.csv) を使う。
+**賞与ありのケースは `burden_table.csv` に現れない**（生成データセットは賞与なし）ため、
+別実装の突き合わせはここが唯一の手掛かりになる（[`bonus-calculation.md`](./bonus-calculation.md)）。
 """
 
 
 def build_markdown(system_data: SystemData) -> str:
     """検算ベクトルの Markdown を組み立てる。"""
-    parts = [PREAMBLE]
+    parts = [PREAMBLE.format(count=len(CASES))]
     for case in CASES:
         conditions = DEFAULT_CONDITIONS.model_copy(update={"area_grade": case.area_grade})
         system = system_data.for_year(case.year, conditions)
-        row = calculate_burden(system, case.income, conditions)
+        row = calculate_burden(system, case.income, conditions, case.bonuses)
         suffix = "" if case.area_grade == 1 else f"・{case.area_grade} 級地"
+        if case.bonuses:
+            suffix += f"・賞与 {sum(case.bonuses) // 10_000:,} 万円を {len(case.bonuses)} 回"
         parts.append(f"\n## {case.year} 年・年収 {case.income // 10_000:,} 万円{suffix}\n\n")
         parts.append(f"{case.focus}。\n")
         parts.append("\n| 項目 | 計算 | 値 |\n|---|---|---|\n")
-        parts.extend(f"| {step.item} | {step.formula} | {step.value} |\n" for step in _case_steps(system, row))
+        steps = _case_steps(system, row, case.bonuses)
+        parts.extend(f"| {step.item} | {step.formula} | {step.value} |\n" for step in steps)
     return "".join(parts)
 
 
