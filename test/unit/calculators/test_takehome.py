@@ -360,7 +360,7 @@ class TestBonus:
         with pytest.raises(ValueError, match="賞与額は正の整数"):
             calculate_burden(system_data.for_year(2025), 5_000_000, bonuses=bonuses)
 
-    @pytest.mark.parametrize("bonus", [500_000.5, Decimal("500000")])
+    @pytest.mark.parametrize("bonus", [500_000.5, Decimal("500000"), True])
     def test_賞与額が整数でなければエラー(self, system_data: SystemData, bonus: object) -> None:
         # float を通すと Decimal の厳密さが崩れ、保険料が黙って別の値になる。
         with pytest.raises(ValueError, match="賞与額は正の整数"):
@@ -385,3 +385,56 @@ class TestBonus:
         # 通ってしまうと最低等級に張り付いた月額保険料が 12 か月分乗る。
         with pytest.raises(ValueError, match="月給が 1 円未満"):
             calculate_burden(system_data.for_year(2025), 5_000_000, bonuses=(4_999_999,))
+
+    @pytest.mark.parametrize(("year", "bonus"), [(2025, 999), (2001, 99)])
+    def test_切り捨ての単位に満たない賞与でも雇用保険だけは掛かる(
+        self, system_data: SystemData, year: int, bonus: int
+    ) -> None:
+        # 賦課標準が 0 になっても、雇用保険は賃金総額なので切り捨てを通らない。
+        # 月給が変わらない年収の組で比べる（5,000,999 − 999 = 500 万）。
+        system = system_data.for_year(year)
+        base = calculate_burden(system, 5_000_000)
+        row = calculate_burden(system, 5_000_000 + bonus, bonuses=(bonus,))
+
+        assert row.monthly_income == base.monthly_income
+        assert row.health_insurance == base.health_insurance
+        assert row.pension_insurance == base.pension_insurance
+        assert row.employment_insurance > base.employment_insurance
+
+    def test_賞与ありでも内訳の和が合計と一致する(self, system_data: SystemData) -> None:
+        # 賞与分を本人側だけに足して事業主側を足し忘れる、といった取りこぼしを全年で弾く。
+        over_40 = DEFAULT_CONDITIONS.model_copy(update={"has_long_term_care_insurance": True})
+        for year in system_data.available_years:
+            row = calculate_burden(system_data.for_year(year, over_40), 8_000_000, over_40, (1_000_000, 500_000))
+            employee = (
+                row.health_insurance
+                + row.pension_insurance
+                + row.employment_insurance
+                + row.long_term_care_insurance
+                + row.child_care_support
+            )
+            employer = (
+                row.employer_health_insurance
+                + row.employer_pension_insurance
+                + row.employer_employment_insurance
+                + row.employer_workers_accident
+                + row.employer_child_care_contribution
+                + row.employer_long_term_care
+                + row.employer_child_care_support
+            )
+
+            assert employee == row.social_insurance_total, f"{year} 年の本人負担の内訳が合計と合わない"
+            assert employer == row.employer_total, f"{year} 年の事業主負担の内訳が合計と合わない"
+            assert row.total_labor_cost == row.annual_income + row.employer_total, f"{year} 年の総人件費が合わない"
+            assert row.take_home == row.annual_income - row.total_burden, f"{year} 年の手取りが合わない"
+
+    def test_月給が同じなら賞与の分だけ手取りが減る(self, system_data: SystemData) -> None:
+        # 年収を固定して比べると標準報酬月額の等級が下がるため負担は増えるとは限らない。
+        # 賞与の効果だけを見るには、月給が同じになる年収の組（500 万 / 500 万 + 賞与）で比べる。
+        system = system_data.for_year(2025)
+        without = calculate_burden(system, 5_000_000)
+        with_bonus = calculate_burden(system, 6_000_000, bonuses=(1_000_000,))
+
+        assert with_bonus.monthly_income == without.monthly_income
+        assert with_bonus.social_insurance_total > without.social_insurance_total
+        assert with_bonus.take_home - without.take_home < 1_000_000  # 賞与の全額は手取りにならない

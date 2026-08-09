@@ -407,6 +407,15 @@ class TestBonusBase:
     def test_特別保険料に上限はない(self) -> None:
         assert special_bonus_amounts([10_000_000]) == (10_000_000,)
 
+    def test_切り捨ての単位に満たない賞与は賦課標準が0になる(self) -> None:
+        # 賞与そのものは正でも賦課標準は 0 になりうる（`calculate_burden` の検証は通る額）。
+        assert standard_bonus_amounts([999], _limit("annual")) == (0,)
+        assert special_bonus_amounts([99]) == (0,)
+
+    def test_年度累計の上限は切り捨て後の額で消費する(self) -> None:
+        # 切り捨てより先に上限を当てると 1 回目が 1,000,999 円を消費して 2 回目の残りが 999 円ずれる。
+        assert standard_bonus_amounts([1_000_999, 1_000_000], _limit("annual", 2_000_000)) == (1_000_000, 1_000_000)
+
 
 class TestBonusPremium:
     def test_支給ごとに丸めてから合算する(self) -> None:

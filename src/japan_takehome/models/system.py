@@ -418,8 +418,8 @@ class YearSystem(BaseModel):
                 raise ValueError(f"{self.year} 年の {scheme} に標準賞与額の上限と特別保険料の両方がある")
             if limit is None and special is None:
                 raise ValueError(f"{self.year} 年の {scheme} に標準賞与額の上限も特別保険料もない")
+        # ここまでで各制度は「上限か特別保険料のどちらか一方」に絞られているので、
+        # 片方を見れば健康保険と厚生年金の食い違いが検出できる（特別保険料側は裏返しになる）。
         if (self.health_bonus_limit is None) != (self.pension_bonus_limit is None):
             raise ValueError(f"{self.year} 年の標準賞与額の上限が健康保険と厚生年金の片方にしかない")
-        if (self.health_special_premium is None) != (self.pension_special_premium is None):
-            raise ValueError(f"{self.year} 年の特別保険料が健康保険と厚生年金の片方にしかない")
         return self

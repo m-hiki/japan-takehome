@@ -131,6 +131,8 @@ def calculate_bonus_premiums(system: YearSystem, conditions: Conditions, bonuses
     elif system.health_special_premium is not None and system.pension_special_premium is not None:
         premiums = _special_premiums(bonuses, system.health_special_premium, system.pension_special_premium)
     else:
+        # `YearSystem` の検証が同じ条件を弾くため通常は到達しない。`model_construct` で
+        # 検証を迂回して組み立てた場合の保険として残す（テストでは覆えない）。
         raise ValueError(f"{system.year} 年は賞与の制度データが未収録である")
 
     return premiums._replace(

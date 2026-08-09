@@ -65,7 +65,8 @@ def calculate_burden(
     bonuses = tuple(bonuses)
     for index, bonus in enumerate(bonuses):
         # float を通すと Decimal の厳密さが崩れるため、型もここで弾く（`docs/reimplementation.md`）。
-        if not isinstance(bonus, int) or bonus <= 0:
+        # bool は int の派生なので先に除かないと True が「1 円の賞与」として通ってしまう。
+        if isinstance(bonus, bool) or not isinstance(bonus, int) or bonus <= 0:
             raise ValueError(f"賞与額は正の整数でなければならない: {index + 1} 件目が {bonus!r}")
 
     bonus_total = sum(bonuses)
