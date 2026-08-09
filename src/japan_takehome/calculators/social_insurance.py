@@ -19,7 +19,7 @@
 from collections.abc import Sequence
 from decimal import Decimal
 
-from japan_takehome.calculators.rounding import yen_half_up
+from japan_takehome.calculators.rounding import floor_to, yen_half_up
 from japan_takehome.models.system import (
     ChildCareContributionRate,
     ChildCareSupportLevy,
@@ -28,10 +28,20 @@ from japan_takehome.models.system import (
     LongTermCareRate,
     PensionRate,
     RemunerationGrade,
+    StandardBonusLimit,
     WorkersAccidentRate,
 )
 
 MONTHS_PER_YEAR = 12
+
+STANDARD_BONUS_UNIT = 1_000
+"""標準賞与額の端数処理（健保法 45 条・厚年法 24 条の 4）。1,000 円未満を切り捨てる。"""
+
+SPECIAL_BONUS_UNIT = 100
+"""特別保険料の賦課標準の端数処理（健保法旧附則 3 条 2 項・厚年法旧 89 条の 2 第 3 項）。
+
+**2003 年を境に単位が変わる。**総報酬制より前は 100 円未満の切り捨てだった。
+"""
 
 
 def find_standard_remuneration(grades: Sequence[RemunerationGrade], monthly_income: int) -> int:
@@ -52,6 +62,50 @@ def find_standard_remuneration(grades: Sequence[RemunerationGrade], monthly_inco
 def _annual_premium(base: int, rate: Decimal) -> int:
     """月額を丸めてから 12 か月分にする。年額を丸めるのではない点が結果に効く。"""
     return yen_half_up(Decimal(base) * rate) * MONTHS_PER_YEAR
+
+
+def standard_bonus_amounts(bonuses: Sequence[int], limit: StandardBonusLimit) -> tuple[int, ...]:
+    """賞与額の並びを標準賞与額の並びにする（2003 年〜）。
+
+    1,000 円未満を切り捨ててから上限を当てる。上限の当たり方が 2 通りあり、
+    **同じ賞与総額でも払い方で結果が変わる**。
+
+    - `monthly`: 支給ごとに頭打ちにする。450 万円を 1 回で受けると厚生年金は 150 万円までだが、
+      225 万円ずつ 2 回に分ければ合計 300 万円が賦課対象になる
+    - `annual`: 支給順に累積し、年度の上限を超えた分を切り落とす。総額が同じなら払い方によらない
+
+    引数の 1 要素は「1 回の支給」ではなく**同じ月に受けた賞与の合計**（`docs/bonus-calculation.md`）。
+    各要素は正の整数であること（`calculate_burden` が検証する）。
+    """
+    amounts: list[int] = []
+    accumulated = 0  # 年度累計の上限を使った分。`monthly` では使わない。
+    for bonus in bonuses:
+        amount = floor_to(bonus, STANDARD_BONUS_UNIT)
+        if limit.limit_type == "monthly":
+            amount = min(amount, limit.limit)
+        else:
+            amount = min(amount, max(limit.limit - accumulated, 0))
+            accumulated += amount
+        amounts.append(amount)
+    return tuple(amounts)
+
+
+def special_bonus_amounts(bonuses: Sequence[int]) -> tuple[int, ...]:
+    """賞与額の並びを特別保険料の賦課標準にする（〜2002 年）。
+
+    **切り捨ての単位が標準賞与額と違う**（100 円未満）。上限はない。
+    """
+    return tuple(floor_to(bonus, SPECIAL_BONUS_UNIT) for bonus in bonuses)
+
+
+def calculate_bonus_premium(amounts: Sequence[int], rate: Decimal) -> int:
+    """賞与に係る保険料（年額）。
+
+    賦課標準の並びと率だけで決まるため、健康保険・厚生年金・介護保険・子ども・子育て支援金・
+    拠出金・特別保険料のすべてがこの関数を共有する。**支給ごとに丸めてから合算する**のは、
+    実務が賞与 1 回ごとに保険料を計算するため（月額分を月ごとに丸めるのと同じ考え方）。
+    """
+    return sum(yen_half_up(Decimal(amount) * rate) for amount in amounts)
 
 
 def calculate_health_insurance(rate: HealthInsuranceRate, standard_remuneration: int) -> int:

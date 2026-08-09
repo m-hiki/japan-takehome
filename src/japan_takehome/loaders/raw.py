@@ -30,7 +30,9 @@ from japan_takehome.models.system import (
     ResidentTaxExemption,
     ResidentTaxPerCapita,
     SalaryDeductionBracket,
+    SpecialBonusPremium,
     SpecialIncomeTaxRate,
+    StandardBonusLimit,
     TaxReduction,
     WorkersAccidentRate,
     YearRecord,
@@ -56,6 +58,8 @@ RESIDENT_TAX_BRACKET_FILE = "resident_tax_brackets.csv"
 RESIDENT_TAX_PER_CAPITA_FILE = "resident_tax_per_capita.csv"
 RESIDENT_TAX_EXEMPTION_FILE = "resident_tax_exemption.csv"
 RESIDENT_TAX_ADJUSTMENT_FILE = "resident_tax_adjustment.csv"
+STANDARD_BONUS_LIMIT_FILE = "standard_bonus_limit.csv"
+SPECIAL_BONUS_PREMIUM_FILE = "special_bonus_premium.csv"
 SPECIAL_INCOME_TAX_FILE = "special_income_tax.csv"
 INCOME_TAX_REDUCTION_FILE = "income_tax_reduction.csv"
 RESIDENT_TAX_REDUCTION_FILE = "resident_tax_reduction.csv"
@@ -138,6 +142,22 @@ def _by_year_and_area_grade(records: list[ResidentTaxExemption]) -> dict[tuple[i
     return indexed
 
 
+def _by_year_and_scheme[ModelT: StandardBonusLimit | SpecialBonusPremium](
+    records: list[ModelT],
+) -> dict[tuple[int, str], ModelT]:
+    """賞与の制度データを `(年, 制度)` で引けるようにする。重複はエラーにする。
+
+    健康保険と厚生年金で上限も率も違うため、1 年に 2 行ある。
+    """
+    indexed: dict[tuple[int, str], ModelT] = {}
+    for record in records:
+        key = (record.year, record.scheme)
+        if key in indexed:
+            raise ValueError(f"{type(record).__name__} に {record.year} 年・{record.scheme} のレコードが重複している")
+        indexed[key] = record
+    return indexed
+
+
 def _grouped_by_year[ModelT: YearRecord](records: list[ModelT]) -> dict[int, list[ModelT]]:
     """1 年に複数行を持つ表（速算表など）を年でまとめる。"""
     grouped: dict[int, list[ModelT]] = defaultdict(list)
@@ -156,6 +176,8 @@ class SystemData(BaseModel):
     child_care_contribution: dict[int, ChildCareContributionRate]
     child_care_support: dict[int, ChildCareSupportLevy]
     long_term_care: dict[int, LongTermCareRate]
+    standard_bonus_limit: dict[tuple[int, str], StandardBonusLimit]
+    special_bonus_premium: dict[tuple[int, str], SpecialBonusPremium]
     remuneration_boundaries: list[RemunerationBoundary]
     remuneration_tables: dict[str, list[RemunerationTable]]
     salary_deduction: dict[int, list[SalaryDeductionBracket]]
@@ -300,6 +322,10 @@ class SystemData(BaseModel):
             child_care_contribution=self.child_care_contribution[year],
             child_care_support=self.child_care_support.get(year),
             long_term_care=self.long_term_care.get(year),
+            health_bonus_limit=self.standard_bonus_limit.get((year, "health")),
+            pension_bonus_limit=self.standard_bonus_limit.get((year, "pension")),
+            health_special_premium=self.special_bonus_premium.get((year, "health")),
+            pension_special_premium=self.special_bonus_premium.get((year, "pension")),
             health_grades=self._grades("health", year),
             pension_grades=self._grades("pension", year),
             salary_deduction=tuple(self.salary_deduction[year]),
@@ -325,6 +351,8 @@ def load_system_data(raw_dir: Path) -> SystemData:
         child_care_contribution=_by_year(_load(raw_dir / CHILD_CARE_CONTRIBUTION_FILE, ChildCareContributionRate)),
         child_care_support=_by_year(_load(raw_dir / CHILD_CARE_SUPPORT_FILE, ChildCareSupportLevy)),
         long_term_care=_by_year(_load(raw_dir / LONG_TERM_CARE_FILE, LongTermCareRate)),
+        standard_bonus_limit=_by_year_and_scheme(_load(raw_dir / STANDARD_BONUS_LIMIT_FILE, StandardBonusLimit)),
+        special_bonus_premium=_by_year_and_scheme(_load(raw_dir / SPECIAL_BONUS_PREMIUM_FILE, SpecialBonusPremium)),
         remuneration_boundaries=_load(raw_dir / REMUNERATION_GRADE_FILE, RemunerationBoundary),
         remuneration_tables={
             scheme: _load(raw_dir / filename, RemunerationTable)

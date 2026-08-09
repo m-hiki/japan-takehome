@@ -1,9 +1,13 @@
 """1 人分の負担額を組み立てる（社会保険 → 所得税 → 住民税 → 手取り）。
 
-`YearSystem` と年収だけを入力に取り、`BurdenRow` を返す純粋関数。年による分岐を持たず、
-年ごとの差はすべて `YearSystem`（= `data/raw`）側にある。
+`YearSystem`・年収・条件・賞与額の並びを入力に取り、`BurdenRow` を返す純粋関数。年による分岐を
+持たず、年ごとの差はすべて `YearSystem`（= `data/raw`）側にある。賞与に係る保険料の組み立ては
+`bonus.py` に分けてある。
 """
 
+from collections.abc import Sequence
+
+from japan_takehome.calculators.bonus import calculate_bonus_premiums
 from japan_takehome.calculators.income_tax import (
     calculate_income_tax,
     calculate_salary_income_deduction,
@@ -35,55 +39,95 @@ _RATE_DIGITS = 6
 """率の出力桁数。丸めておかないと環境差が CSV の差分として現れうる。"""
 
 
-def calculate_burden(system: YearSystem, annual_income: int, conditions: Conditions = DEFAULT_CONDITIONS) -> BurdenRow:
+def calculate_burden(
+    system: YearSystem,
+    annual_income: int,
+    conditions: Conditions = DEFAULT_CONDITIONS,
+    bonuses: Sequence[int] = (),
+) -> BurdenRow:
     """ある年・ある年収の負担内訳を計算する。
 
     `conditions` は既定で `DEFAULT_CONDITIONS`（Issue #1 の固定条件）。生成データセットは
     この既定値で作るため、**介護保険料の列は常に 0 になる**。40 歳以上を計算したい場合は
     `has_long_term_care_insurance=True` の `Conditions` を渡す（`docs/assumptions.md`）。
+
+    `bonuses` は**賞与額の並び**で、1 要素が「同じ月に受けた賞与の合計」にあたる。
+    `annual_income` は賞与を含む年収なので、月給は残りを 12 で割って求める。上限が支給月ごとに
+    効く制度があるため、総額ではなく並びで受け取る（`docs/bonus-calculation.md`）。
+    **既定は空**で、そのとき計算経路は賞与を入れる前とまったく同じになる（生成データセットは
+    賞与なしの固定条件のため `burden_table.csv` は変わらない）。
     """
     if annual_income <= 0:
         raise ValueError(f"年収は正の値でなければならない: {annual_income}")
 
-    monthly_income = annual_income // MONTHS_PER_YEAR
+    # ジェネレータを渡されると検証で使い切ってしまい、以降が「賞与なし」として静かに通る。
+    # 2 回以上走査するので先にタプルへ寄せる。
+    bonuses = tuple(bonuses)
+    for index, bonus in enumerate(bonuses):
+        # float を通すと Decimal の厳密さが崩れるため、型もここで弾く（`docs/reimplementation.md`）。
+        # bool は int の派生なので先に除かないと True が「1 円の賞与」として通ってしまう。
+        if isinstance(bonus, bool) or not isinstance(bonus, int) or bonus <= 0:
+            raise ValueError(f"賞与額は正の整数でなければならない: {index + 1} 件目が {bonus!r}")
+
+    bonus_total = sum(bonuses)
+    if bonus_total >= annual_income:
+        raise ValueError(f"賞与の合計 {bonus_total:,} 円が年収 {annual_income:,} 円以上である")
+
+    monthly_income = (annual_income - bonus_total) // MONTHS_PER_YEAR
+    if monthly_income <= 0:
+        # 標準報酬月額が最低等級に張り付き、実態と無関係な月額保険料が 12 か月分乗ってしまう。
+        raise ValueError(f"賞与を除いた年収 {annual_income - bonus_total:,} 円では月給が 1 円未満になる")
+
+    bonus_premiums = calculate_bonus_premiums(system, conditions, bonuses)
 
     standard_health = find_standard_remuneration(system.health_grades, monthly_income)
     standard_pension = find_standard_remuneration(system.pension_grades, monthly_income)
 
-    health = calculate_health_insurance(system.health_insurance, standard_health)
-    pension = calculate_pension_insurance(system.pension, standard_pension)
-    employment = calculate_employment_insurance(system.employment_insurance, monthly_income)
+    health = calculate_health_insurance(system.health_insurance, standard_health) + bonus_premiums.health
+    pension = calculate_pension_insurance(system.pension, standard_pension) + bonus_premiums.pension
+    employment = calculate_employment_insurance(system.employment_insurance, monthly_income) + bonus_premiums.employment
     # 介護保険（第 2 号被保険者・40〜64 歳）も健康保険料への上乗せ。
     # 2000 年 4 月の制度創設より前は行がないので、条件が真でも 0 になる。
     care = (
         calculate_long_term_care(system.long_term_care, standard_health)
         if conditions.has_long_term_care_insurance and system.long_term_care
         else 0
-    )
+    ) + bonus_premiums.long_term_care
     # 子ども・子育て支援金は医療保険料への上乗せなので健康保険の標準報酬月額に掛かる。
     # 2026 年 4 月開始で、それ以前の年は行がない。
     support = (
         calculate_child_care_support(system.child_care_support, standard_health) if system.child_care_support else 0
-    )
+    ) + bonus_premiums.child_care_support
     social_insurance_total = health + pension + employment + care + support
 
     # 事業主負担。本人の手取りには影響しないが「会社が支払う総額」を出すために計算する。
     # 労災保険と拠出金は事業主が全額を負担するため、本人負担側に対応する項目がない。
-    employer_health = calculate_health_insurance_employer(system.health_insurance, standard_health)
-    employer_pension = calculate_pension_insurance_employer(system.pension, standard_pension)
-    employer_employment = calculate_employment_insurance_employer(system.employment_insurance, monthly_income)
+    employer_health = (
+        calculate_health_insurance_employer(system.health_insurance, standard_health) + bonus_premiums.employer_health
+    )
+    employer_pension = (
+        calculate_pension_insurance_employer(system.pension, standard_pension) + bonus_premiums.employer_pension
+    )
+    employer_employment = (
+        calculate_employment_insurance_employer(system.employment_insurance, monthly_income)
+        + bonus_premiums.employer_employment
+    )
+    # 労災保険は賃金総額に掛かるため、賞与は年収に含まれた形ですでに算入されている。
     employer_accident = calculate_workers_accident_insurance(system.workers_accident, annual_income)
-    employer_child_care = calculate_child_care_contribution(system.child_care_contribution, standard_pension)
+    employer_child_care = (
+        calculate_child_care_contribution(system.child_care_contribution, standard_pension)
+        + bonus_premiums.employer_child_care_contribution
+    )
     employer_care = (
         calculate_long_term_care_employer(system.long_term_care, standard_health)
         if conditions.has_long_term_care_insurance and system.long_term_care
         else 0
-    )
+    ) + bonus_premiums.employer_long_term_care
     employer_support = (
         calculate_child_care_support_employer(system.child_care_support, standard_health)
         if system.child_care_support
         else 0
-    )
+    ) + bonus_premiums.employer_child_care_support
     employer_total = (
         employer_health
         + employer_pension
