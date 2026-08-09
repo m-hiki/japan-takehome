@@ -8,6 +8,7 @@ from decimal import Decimal
 
 import pytest
 
+from japan_takehome.calculators.income_tax import find_basic_deduction
 from japan_takehome.calculators.takehome import calculate_burden
 from japan_takehome.loaders.raw import SystemData
 from japan_takehome.models.conditions import DEFAULT_CONDITIONS, TARGET_INCOMES
@@ -438,3 +439,36 @@ class TestBonus:
         assert with_bonus.monthly_income == without.monthly_income
         assert with_bonus.social_insurance_total > without.social_insurance_total
         assert with_bonus.take_home - without.take_home < 1_000_000  # 賞与の全額は手取りにならない
+
+
+class TestBasicDeductionColumns:
+    """基礎控除の出力列（Issue #67）。"""
+
+    def test_出力の基礎控除は課税所得の計算に使った額と一致する(self, system_data: SystemData) -> None:
+        # 「控除の総額」を利用側で組み立てるための列なので、内部で引いた区分と同じでなければ意味がない。
+        for year in system_data.available_years:
+            system = system_data.for_year(year)
+            for income in TARGET_INCOMES:
+                row = calculate_burden(system, income)
+                total_income = row.annual_income - row.salary_income_deduction
+                expected = find_basic_deduction(system.basic_deduction, total_income)
+
+                assert row.basic_deduction_income_tax == expected.income_tax, f"{year} 年・{income:,} 円"
+                assert row.basic_deduction_resident_tax == expected.resident_tax, f"{year} 年・{income:,} 円"
+
+    def test_控除の総額から課税所得を復元できる(self, system_data: SystemData) -> None:
+        # 逆算（年収 − 課税所得）では 1,000 円未満切捨てぶんがずれるため、この向きでしか一致しない。
+        for year in system_data.available_years:
+            system = system_data.for_year(year)
+            for income in TARGET_INCOMES:
+                row = calculate_burden(system, income)
+                deductions = row.salary_income_deduction + row.social_insurance_total + row.basic_deduction_income_tax
+                remainder = max(row.annual_income - deductions, 0)
+
+                assert row.taxable_income_for_income_tax == remainder // 1_000 * 1_000, f"{year} 年・{income:,} 円"
+
+    def test_住民税の基礎控除は所得税と額が違う年がある(self, system_data: SystemData) -> None:
+        # 2 つの列を持つ理由そのもの。同じ値なら 1 列で足りてしまう。
+        row = calculate_burden(system_data.for_year(2025), 5_000_000)
+
+        assert row.basic_deduction_income_tax != row.basic_deduction_resident_tax

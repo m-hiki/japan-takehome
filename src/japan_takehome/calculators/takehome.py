@@ -204,4 +204,6 @@ def calculate_burden(
         salary_income_deduction=salary_deduction,
         taxable_income_for_income_tax=taxable_for_income_tax,
         taxable_income_for_resident_tax=taxable_for_resident_tax,
+        basic_deduction_income_tax=basic_deduction.income_tax,
+        basic_deduction_resident_tax=basic_deduction.resident_tax,
     )
