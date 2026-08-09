@@ -58,3 +58,8 @@ class BurdenRow(BaseModel):
     salary_income_deduction: int = Field(description="給与所得控除額")
     taxable_income_for_income_tax: int = Field(description="所得税の課税所得金額（1,000 円未満切捨て後）")
     taxable_income_for_resident_tax: int = Field(description="住民税の課税所得金額（1,000 円未満切捨て後）")
+    # 「控除の総額」を利用側で出すために要る。逆算（年収 − 課税所得）では課税所得の 1,000 円未満
+    # 切捨てぶんがずれ、控除が年収を上回る低い年収帯では課税所得が 0 で下げ止まってさらに開くため、
+    # 額そのものを出力に載せる（Issue #67）。
+    basic_deduction_income_tax: int = Field(description="基礎控除（所得税）。合計所得金額で決まる")
+    basic_deduction_resident_tax: int = Field(description="基礎控除（住民税）。所得税とは額が違う")
