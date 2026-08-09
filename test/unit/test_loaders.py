@@ -957,3 +957,66 @@ class TestExemptionSource:
         cited = {year for (year, _), row in system_data.resident_tax_exemption.items() if "96.5万円" in row.source}
 
         assert cited == {year for year in RECORDED_YEARS if year >= 2020}
+
+
+class TestBonusSystem:
+    """賞与の制度データ（`standard_bonus_limit.csv` / `special_bonus_premium.csv`）。"""
+
+    def test_2003年を境に上限と特別保険料が入れ替わる(self, system_data: SystemData) -> None:
+        for year in EXPECTED_YEARS:
+            system = system_data.for_year(year)
+            has_limit = system.health_bonus_limit is not None
+            has_special = system.health_special_premium is not None
+
+            assert has_limit == (year >= 2003), f"{year} 年の標準賞与額の上限"
+            assert has_special == (year < 2003), f"{year} 年の特別保険料"
+
+    def test_同じ年と制度が重複しているとValueErrorになる(self, tmp_path: Path) -> None:
+        raw_dir = tmp_path / "raw"
+        shutil.copytree(Path("data/raw"), raw_dir)
+        target = raw_dir / "standard_bonus_limit.csv"
+        lines = target.read_text(encoding="utf-8").splitlines()
+        duplicated = next(line for line in lines if line.startswith("2025,pension,"))
+        target.write_text("\n".join([*lines, duplicated]) + "\n", encoding="utf-8")
+
+        with pytest.raises(ValueError, match="2025 年・pension のレコードが重複している"):
+            load_system_data(raw_dir)
+
+    def test_年の行が丸ごと無いとValueErrorになる(self, tmp_path: Path) -> None:
+        # 賞与なしで計算する限り気付けないので、`for_year` の時点で弾く。
+        raw_dir = tmp_path / "raw"
+        shutil.copytree(Path("data/raw"), raw_dir)
+        target = raw_dir / "standard_bonus_limit.csv"
+        lines = target.read_text(encoding="utf-8").splitlines()
+        target.write_text("\n".join(line for line in lines if not line.startswith("2025,")) + "\n", encoding="utf-8")
+
+        with pytest.raises(ValueError, match="2025 年の health に標準賞与額の上限も特別保険料もない"):
+            load_system_data(raw_dir).for_year(2025)
+
+    def test_上限と特別保険料が同じ年にあるとValueErrorになる(self, tmp_path: Path) -> None:
+        raw_dir = tmp_path / "raw"
+        shutil.copytree(Path("data/raw"), raw_dir)
+        target = raw_dir / "special_bonus_premium.csv"
+        lines = target.read_text(encoding="utf-8").splitlines()
+        added = [line.replace("2002,", "2025,", 1) for line in lines if line.startswith("2002,")]
+        target.write_text("\n".join([*lines, *added]) + "\n", encoding="utf-8")
+
+        with pytest.raises(ValueError, match="2025 年の health に標準賞与額の上限と特別保険料の両方がある"):
+            load_system_data(raw_dir).for_year(2025)
+
+    def test_健康保険と厚生年金で制度が食い違うとValueErrorになる(self, tmp_path: Path) -> None:
+        # 健保は総報酬制・厚年は特別保険料、という年は存在しない（境目は 2003 年 4 月で共通）。
+        raw_dir = tmp_path / "raw"
+        shutil.copytree(Path("data/raw"), raw_dir)
+        limits = raw_dir / "standard_bonus_limit.csv"
+        lines = limits.read_text(encoding="utf-8").splitlines()
+        limits.write_text(
+            "\n".join(line for line in lines if not line.startswith("2025,pension,")) + "\n", encoding="utf-8"
+        )
+        premiums = raw_dir / "special_bonus_premium.csv"
+        old = premiums.read_text(encoding="utf-8").splitlines()
+        moved = next(line for line in old if line.startswith("2002,pension,")).replace("2002,", "2025,", 1)
+        premiums.write_text("\n".join([*old, moved]) + "\n", encoding="utf-8")
+
+        with pytest.raises(ValueError, match="2025 年の標準賞与額の上限が健康保険と厚生年金の片方にしかない"):
+            load_system_data(raw_dir).for_year(2025)

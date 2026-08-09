@@ -33,7 +33,9 @@ from japan_takehome.models.system import (
     ResidentTaxExemption,
     ResidentTaxPerCapita,
     SalaryDeductionBracket,
+    SpecialBonusPremium,
     SpecialIncomeTaxRate,
+    StandardBonusLimit,
     TaxReduction,
     WorkersAccidentRate,
     YearSystem,
@@ -72,6 +74,16 @@ def _year_system(exported: dict[str, Any], year: int, prefecture: str, area_grad
     for key in ("income_tax_reduction", "resident_tax_reduction"):
         if key in entry:
             optional[key] = TaxReduction(year=year, source=SOURCE, **entry[key])
+    # 賞与は 2003 年の総報酬制を境にどちらか一方のキーだけが現れる（`docs/json-schema.md`）。
+    for scheme in ("health", "pension"):
+        if "standard_bonus_limit" in entry:
+            optional[f"{scheme}_bonus_limit"] = StandardBonusLimit(
+                year=year, source=SOURCE, scheme=scheme, **entry["standard_bonus_limit"][scheme]
+            )
+        if "special_bonus_premium" in entry:
+            optional[f"{scheme}_special_premium"] = SpecialBonusPremium(
+                year=year, source=SOURCE, scheme=scheme, **entry["special_bonus_premium"][scheme]
+            )
 
     return YearSystem(
         year=year,
@@ -123,6 +135,19 @@ class TestRoundTrip:
         )
 
         pd.testing.assert_frame_equal(actual, expected, check_dtype=False)
+
+    @pytest.mark.parametrize("year", [2001, 2006, 2007, 2026])
+    def test_JSONだけで賞与ありの計算も再現できる(
+        self, exported: dict[str, Any], system_data: SystemData, year: int
+    ) -> None:
+        # 賞与ありは `burden_table.csv` に現れず全列一致の照合では守れないため、ここで押さえる。
+        # 総報酬制の前後・健保の上限が月ごと／年度累計の両方を通す（`docs/bonus-calculation.md`）。
+        bonuses = (2_500_000, 2_500_000)
+        from_json = _year_system(exported, year, DEFAULT_CONDITIONS.prefecture)
+
+        assert calculate_burden(from_json, 12_000_000, bonuses=bonuses) == calculate_burden(
+            system_data.for_year(year), 12_000_000, bonuses=bonuses
+        )
 
     def test_都道府県別の料率も引ける(self, exported: dict[str, Any]) -> None:
         saga = _year_system(exported, 2026, "佐賀県")

@@ -12,7 +12,7 @@
 | 2 | [`json-schema.md`](./json-schema.md) | `system.json` の構造（**別実装が読むのはこれ**） |
 | 2' | [`raw-schema.md`](./raw-schema.md) | `data/raw` の各 CSV の列定義（元データを直接読む場合） |
 | 3 | [`formulas.md`](./formulas.md) | 適用順序・計算式・端数処理・エッジケース |
-| 4 | [`verification.md`](./verification.md) | 中間値まで含む検算ベクトル（賞与ありを含む 12 件） |
+| 4 | [`verification.md`](./verification.md) | 中間値まで含む検算ベクトル（賞与ありを含む。件数は同ファイル冒頭） |
 | 5 | [`dataset-columns.md`](./dataset-columns.md) | 出力列の英名と和名の対応 |
 | 6 | [`assumptions.md`](./assumptions.md) | なぜその扱いにしたか（迷ったときに読む） |
 

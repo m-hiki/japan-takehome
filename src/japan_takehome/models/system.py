@@ -366,8 +366,8 @@ class YearSystem(BaseModel):
     # どちらか一方だけが埋まる（両方が None なら賞与を計算できない年）。
     health_bonus_limit: StandardBonusLimit | None = None
     pension_bonus_limit: StandardBonusLimit | None = None
-    health_special_bonus: SpecialBonusPremium | None = None
-    pension_special_bonus: SpecialBonusPremium | None = None
+    health_special_premium: SpecialBonusPremium | None = None
+    pension_special_premium: SpecialBonusPremium | None = None
     health_grades: tuple[RemunerationGrade, ...]
     pension_grades: tuple[RemunerationGrade, ...]
     salary_deduction: tuple[SalaryDeductionBracket, ...]
@@ -401,20 +401,25 @@ class YearSystem(BaseModel):
 
     @model_validator(mode="after")
     def _validate_bonus_exclusive(self) -> "YearSystem":
-        """賞与の制度が二重にならないことを検査する。
+        """賞与の制度が制度ごとにちょうど 1 つ埋まっていることを検査する。
 
         総報酬制（上限あり）と特別保険料は排他で、境目は 2003 年 4 月。両方が埋まっている年は
         どちらの料率で計算すべきか決まらないため、データの入れ間違いとして弾く。
         片方だけが欠けている場合も、健康保険と厚生年金で扱いが食い違うことになるので弾く。
+
+        **どちらも無い年も弾く。**賞与なしで計算する限り気付けず、行の入れ忘れが
+        `calculate_burden(bonuses=...)` を呼んだときまで表面化しないため。
         """
         for scheme, limit, special in (
-            ("health", self.health_bonus_limit, self.health_special_bonus),
-            ("pension", self.pension_bonus_limit, self.pension_special_bonus),
+            ("health", self.health_bonus_limit, self.health_special_premium),
+            ("pension", self.pension_bonus_limit, self.pension_special_premium),
         ):
-            if limit and special:
+            if limit is not None and special is not None:
                 raise ValueError(f"{self.year} 年の {scheme} に標準賞与額の上限と特別保険料の両方がある")
-        if bool(self.health_bonus_limit) != bool(self.pension_bonus_limit):
+            if limit is None and special is None:
+                raise ValueError(f"{self.year} 年の {scheme} に標準賞与額の上限も特別保険料もない")
+        if (self.health_bonus_limit is None) != (self.pension_bonus_limit is None):
             raise ValueError(f"{self.year} 年の標準賞与額の上限が健康保険と厚生年金の片方にしかない")
-        if bool(self.health_special_bonus) != bool(self.pension_special_bonus):
+        if (self.health_special_premium is None) != (self.pension_special_premium is None):
             raise ValueError(f"{self.year} 年の特別保険料が健康保険と厚生年金の片方にしかない")
         return self

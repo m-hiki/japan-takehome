@@ -1,6 +1,7 @@
 """社会保険料計算のユニットテスト。"""
 
 from decimal import Decimal
+from typing import Literal
 
 import pytest
 
@@ -370,8 +371,10 @@ class TestLongTermCare:
                 assert employee + employer == total, f"{year} 年・年収 {income:,} 円でずれる"
 
 
-def _limit(limit_type: str, limit: int = 1_500_000) -> StandardBonusLimit:
-    return StandardBonusLimit(year=2019, scheme="pension", limit=limit, limit_type=limit_type, source=SOURCE)
+def _limit(limit_type: Literal["monthly", "annual"], limit: int = 1_500_000) -> StandardBonusLimit:
+    """標準賞与額の上限。`annual` は健康保険、`monthly` は厚生年金にしか実在しない組み合わせ。"""
+    scheme: Literal["health", "pension"] = "health" if limit_type == "annual" else "pension"
+    return StandardBonusLimit(year=2019, scheme=scheme, limit=limit, limit_type=limit_type, source=SOURCE)
 
 
 class TestBonusBase:

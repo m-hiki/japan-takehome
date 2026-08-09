@@ -4,6 +4,8 @@
 手計算の内訳は `docs/formulas.md` の検算例に対応する。
 """
 
+from decimal import Decimal
+
 import pytest
 
 from japan_takehome.calculators.takehome import calculate_burden
@@ -355,9 +357,31 @@ class TestBonus:
 
     @pytest.mark.parametrize("bonuses", [(0,), (-1,), (500_000, 0)])
     def test_賞与額が正でなければエラー(self, system_data: SystemData, bonuses: tuple[int, ...]) -> None:
-        with pytest.raises(ValueError, match="賞与額は正の値"):
+        with pytest.raises(ValueError, match="賞与額は正の整数"):
             calculate_burden(system_data.for_year(2025), 5_000_000, bonuses=bonuses)
+
+    @pytest.mark.parametrize("bonus", [500_000.5, Decimal("500000")])
+    def test_賞与額が整数でなければエラー(self, system_data: SystemData, bonus: object) -> None:
+        # float を通すと Decimal の厳密さが崩れ、保険料が黙って別の値になる。
+        with pytest.raises(ValueError, match="賞与額は正の整数"):
+            calculate_burden(system_data.for_year(2025), 5_000_000, bonuses=(bonus,))  # type: ignore[arg-type]
+
+    def test_エラーは何件目の賞与かを示す(self, system_data: SystemData) -> None:
+        with pytest.raises(ValueError, match="2 件目が 0"):
+            calculate_burden(system_data.for_year(2025), 5_000_000, bonuses=(500_000, 0, 400_000))
+
+    def test_ジェネレータを渡しても賞与として扱われる(self, system_data: SystemData) -> None:
+        # 検証で一度走査するので、タプルに寄せておかないと「賞与なし」として静かに通ってしまう。
+        system = system_data.for_year(2025)
+        streamed = calculate_burden(system, 6_000_000, bonuses=(x for x in (500_000, 500_000)))
+
+        assert streamed == calculate_burden(system, 6_000_000, bonuses=(500_000, 500_000))
 
     def test_賞与が年収以上ならエラー(self, system_data: SystemData) -> None:
         with pytest.raises(ValueError, match="年収"):
             calculate_burden(system_data.for_year(2025), 5_000_000, bonuses=(5_000_000,))
+
+    def test_賞与を除くと月給が0になるならエラー(self, system_data: SystemData) -> None:
+        # 通ってしまうと最低等級に張り付いた月額保険料が 12 か月分乗る。
+        with pytest.raises(ValueError, match="月給が 1 円未満"):
+            calculate_burden(system_data.for_year(2025), 5_000_000, bonuses=(4_999_999,))

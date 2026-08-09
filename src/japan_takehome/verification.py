@@ -11,6 +11,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
+from typing import NamedTuple
 
 from japan_takehome.calculators import reduction as reduction_module
 from japan_takehome.calculators.brackets import find_by_upper_bound
@@ -32,7 +33,7 @@ from japan_takehome.configs.log import logger
 from japan_takehome.loaders.raw import SystemData, load_system_data
 from japan_takehome.models.conditions import DEFAULT_CONDITIONS
 from japan_takehome.models.result import BurdenRow
-from japan_takehome.models.system import YearSystem
+from japan_takehome.models.system import ChildCareSupportLevy, LongTermCareRate, YearSystem
 
 
 @dataclass(frozen=True)
@@ -87,6 +88,13 @@ CASES: tuple[Case, ...] = (
         "厚生年金の上限は支給月ごと 150 万円でこれも届かない（上限が効かない普通の帯）",
         bonuses=(750_000, 750_000),
     ),
+    Case(
+        2007,
+        15_000_000,
+        "健康保険の上限が年度累計（540 万円）で実際に切り落とす帯。1 回目で 300 万円使い、"
+        "2 回目は残り 240 万円しか賦課対象にならない（厚生年金は支給月ごと 150 万円で毎回頭打ち）",
+        bonuses=(3_000_000, 3_000_000),
+    ),
 )
 """検算ベクトルに載せる組み合わせ。**それぞれ違う分岐を通る**ものを選んである。"""
 
@@ -119,7 +127,31 @@ def _exact(value: Decimal) -> str:
     return f"{value.normalize():f}"
 
 
-def _bonus_steps(system: YearSystem, bonuses: tuple[int, ...]) -> Iterator[Step]:
+class _SharedBaseLevy(NamedTuple):
+    """健康保険の賦課標準（標準報酬月額・標準賞与額）に相乗りする制度 1 つ分。
+
+    率の持ち方が同じなので、介護保険料と子ども・子育て支援金を同じ形で扱える。
+    """
+
+    label: str
+    rate: LongTermCareRate | ChildCareSupportLevy
+    annual_premium: int
+    """`BurdenRow` に載っている年額（月額分＋賞与分）。"""
+
+
+def _shared_base_levies(system: YearSystem, row: BurdenRow) -> Iterator[_SharedBaseLevy]:
+    """上乗せ制度を、表に出す順で返す。
+
+    介護保険料はこの検算ベクトルの条件（40 歳未満）では 0 になるため、`row` の値で出す・
+    出さないを決める（`Conditions` をここまで引き回さずに済ませる）。
+    """
+    if row.long_term_care_insurance and system.long_term_care is not None:
+        yield _SharedBaseLevy("介護保険料", system.long_term_care, row.long_term_care_insurance)
+    if system.child_care_support is not None:
+        yield _SharedBaseLevy("子ども・子育て支援金", system.child_care_support, row.child_care_support)
+
+
+def _bonus_steps(system: YearSystem, row: BurdenRow, bonuses: tuple[int, ...]) -> Iterator[Step]:
     """賞与に係る保険料の内訳。2003 年の総報酬制を境に賦課の仕組みが変わる。
 
     上限の当たり方が支給ごとに違うため、支給 1 回ずつを行にする。
@@ -127,12 +159,13 @@ def _bonus_steps(system: YearSystem, bonuses: tuple[int, ...]) -> Iterator[Step]
     listed = " + ".join(_yen(bonus) for bonus in bonuses)
     yield Step("賞与", "支給ごとの額（同じ月の分は合算済み）", listed)
 
-    if system.health_bonus_limit and system.pension_bonus_limit:
-        for scheme, limit, rate in (
-            ("健康保険", system.health_bonus_limit, system.health_insurance),
-            ("厚生年金", system.pension_bonus_limit, system.pension),
+    if system.health_bonus_limit is not None and system.pension_bonus_limit is not None:
+        health_base = standard_bonus_amounts(bonuses, system.health_bonus_limit)
+        pension_base = standard_bonus_amounts(bonuses, system.pension_bonus_limit)
+        for scheme, limit, amounts, rate in (
+            ("健康保険", system.health_bonus_limit, health_base, system.health_insurance),
+            ("厚生年金", system.pension_bonus_limit, pension_base, system.pension),
         ):
-            amounts = standard_bonus_amounts(bonuses, limit)
             unit = "支給月ごと" if limit.limit_type == "monthly" else "年度累計"
             yield Step(
                 f"標準賞与額（{scheme}）",
@@ -144,18 +177,31 @@ def _bonus_steps(system: YearSystem, bonuses: tuple[int, ...]) -> Iterator[Step]
                 f"Σ round(標準賞与額 × {_rate(rate.total_rate)} × {rate.employee_share})",
                 _yen(calculate_bonus_premium(amounts, rate.total_rate * rate.employee_share)),
             )
-    elif system.health_special_bonus and system.pension_special_bonus:
+        # 介護保険料と子ども・子育て支援金は健康保険の標準賞与額に掛かるので、上限も健康保険に従う。
+        for levy in _shared_base_levies(system, row):
+            yield Step(
+                f"賞与の保険料（{levy.label}）",
+                f"Σ round(標準賞与額（健康保険） × {_rate(levy.rate.total_rate)} × {levy.rate.employee_share})",
+                _yen(calculate_bonus_premium(health_base, levy.rate.total_rate * levy.rate.employee_share)),
+            )
+    elif system.health_special_premium is not None and system.pension_special_premium is not None:
         amounts = special_bonus_amounts(bonuses)
-        yield Step("特別保険料の賦課標準", "floor_100(賞与)（上限なし）", " + ".join(_yen(a) for a in amounts))
+        yield Step(
+            "特別保険料の賦課標準", "floor_100(賞与)（上限なし）", " + ".join(_yen(amount) for amount in amounts)
+        )
         for scheme, premium in (
-            ("健康保険", system.health_special_bonus),
-            ("厚生年金", system.pension_special_bonus),
+            ("健康保険", system.health_special_premium),
+            ("厚生年金", system.pension_special_premium),
         ):
             yield Step(
                 f"賞与の保険料（{scheme}）",
                 f"Σ round(賦課標準 × {_rate(premium.employee_rate)})",
                 _yen(calculate_bonus_premium(amounts, premium.employee_rate)),
             )
+    else:
+        # ここに来ると健康保険・厚生年金の行が黙って表から消える。計算側（`calculate_burden`）は
+        # 同じ条件で ValueError にするので、表だけが静かに不完全になるのを防ぐ。
+        raise ValueError(f"{system.year} 年は賞与の制度データが未収録である")
 
     yield Step(
         "賞与の保険料（雇用保険）",
@@ -180,7 +226,7 @@ def _social_insurance_steps(system: YearSystem, row: BurdenRow, bonuses: tuple[i
     yield Step("標準報酬月額（健康保険）", "月収を等級表に当てはめる", standard_health)
     yield Step("標準報酬月額（厚生年金）", "月収を等級表に当てはめる", _yen(row.standard_remuneration_pension))
     if bonuses:
-        yield from _bonus_steps(system, bonuses)
+        yield from _bonus_steps(system, row, bonuses)
 
     def _with_bonus(scheme: str) -> str:
         """賞与ありのとき、月額分の式に賞与分を足したことを示す。"""
@@ -203,14 +249,26 @@ def _social_insurance_steps(system: YearSystem, row: BurdenRow, bonuses: tuple[i
         f"round({_yen(row.monthly_income)} × {_rate(employment.employee_rate)}) × 12{_with_bonus('雇用保険')}",
         _yen(row.employment_insurance),
     )
-    levy = system.child_care_support
-    if levy is not None:
+    # 健康保険の標準報酬月額に上乗せされる制度。介護保険料は 40 歳以上の条件でだけ 0 でなくなる。
+    for levy in _shared_base_levies(system, row):
         yield Step(
-            "子ども・子育て支援金",
-            f"round({standard_health} × {_rate(levy.total_rate)} × {levy.employee_share}) × 12",
-            _yen(row.child_care_support),
+            levy.label,
+            f"round({standard_health} × {_rate(levy.rate.total_rate)} × {levy.rate.employee_share}) × 12"
+            f"{_with_bonus(levy.label)}",
+            _yen(levy.annual_premium),
         )
     yield Step("社会保険合計", "上記の合計（社会保険料控除の額）", _yen(row.social_insurance_total))
+    # 表に出した行だけで合計を再合成できることを確かめる。行の取りこぼし（賞与分を足したのに
+    # 式に現れない、制度の行そのものが無い）は表を読む別実装からは検出できないため、ここで弾く。
+    _check(
+        "社会保険合計",
+        row.social_insurance_total,
+        row.health_insurance
+        + row.pension_insurance
+        + row.employment_insurance
+        + row.long_term_care_insurance
+        + row.child_care_support,
+    )
 
 
 def _income_tax_steps(system: YearSystem, row: BurdenRow, total_income: int) -> Iterator[Step]:

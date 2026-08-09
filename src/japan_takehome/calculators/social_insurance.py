@@ -19,7 +19,7 @@
 from collections.abc import Sequence
 from decimal import Decimal
 
-from japan_takehome.calculators.rounding import yen_half_up
+from japan_takehome.calculators.rounding import floor_to, yen_half_up
 from japan_takehome.models.system import (
     ChildCareContributionRate,
     ChildCareSupportLevy,
@@ -34,10 +34,10 @@ from japan_takehome.models.system import (
 
 MONTHS_PER_YEAR = 12
 
-BONUS_TRUNCATION_UNIT = 1_000
+STANDARD_BONUS_UNIT = 1_000
 """標準賞与額の端数処理（健保法 45 条・厚年法 24 条の 4）。1,000 円未満を切り捨てる。"""
 
-SPECIAL_BONUS_TRUNCATION_UNIT = 100
+SPECIAL_BONUS_UNIT = 100
 """特別保険料の賦課標準の端数処理（健保法旧附則 3 条 2 項・厚年法旧 89 条の 2 第 3 項）。
 
 **2003 年を境に単位が変わる。**総報酬制より前は 100 円未満の切り捨てだった。
@@ -75,11 +75,12 @@ def standard_bonus_amounts(bonuses: Sequence[int], limit: StandardBonusLimit) ->
     - `annual`: 支給順に累積し、年度の上限を超えた分を切り落とす。総額が同じなら払い方によらない
 
     引数の 1 要素は「1 回の支給」ではなく**同じ月に受けた賞与の合計**（`docs/bonus-calculation.md`）。
+    各要素は正の整数であること（`calculate_burden` が検証する）。
     """
     amounts: list[int] = []
-    accumulated = 0
+    accumulated = 0  # 年度累計の上限を使った分。`monthly` では使わない。
     for bonus in bonuses:
-        amount = bonus // BONUS_TRUNCATION_UNIT * BONUS_TRUNCATION_UNIT
+        amount = floor_to(bonus, STANDARD_BONUS_UNIT)
         if limit.limit_type == "monthly":
             amount = min(amount, limit.limit)
         else:
@@ -94,7 +95,7 @@ def special_bonus_amounts(bonuses: Sequence[int]) -> tuple[int, ...]:
 
     **切り捨ての単位が標準賞与額と違う**（100 円未満）。上限はない。
     """
-    return tuple(bonus // SPECIAL_BONUS_TRUNCATION_UNIT * SPECIAL_BONUS_TRUNCATION_UNIT for bonus in bonuses)
+    return tuple(floor_to(bonus, SPECIAL_BONUS_UNIT) for bonus in bonuses)
 
 
 def calculate_bonus_premium(amounts: Sequence[int], rate: Decimal) -> int:
