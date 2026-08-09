@@ -78,7 +78,7 @@ calculate(制度パラメータ一式, 年収, 条件, 賞与額の並び) → �
 | `health_insurance` などの保険料 | 月額で丸めてから 12 倍しているか。労災だけ年額で丸める |
 | `salary_income_deduction` | 速算表の区分の選び方。控除額を給与収入でクランプしているか |
 | `basic_deduction_income_tax` / `_resident_tax` | 基礎控除の区分。**給与収入ではなく合計所得金額**で引く。所得税と住民税で額が違う |
-| `taxable_income_for_income_tax` | 1,000 円未満切捨て。基礎控除を合計所得金額で引いているか |
+| `taxable_income_for_income_tax` | 1,000 円未満切捨て。控除が年収を上回っても負にせず 0 で止めているか |
 | `income_tax` | 減税 → 復興特別所得税 → 100 円未満切捨ての順序 |
 | `taxable_income_for_resident_tax` | 住民税の基礎控除は所得税と額が違う |
 | `resident_tax` | 非課税限度額の判定。所得割が 0 でも均等割は残る |

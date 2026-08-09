@@ -57,9 +57,11 @@ CSV / parquet の列順もそこでのフィールド定義順に一致する。
 | `basic_deduction_income_tax` | 基礎控除（所得税） | 合計所得金額で決まる |
 | `basic_deduction_resident_tax` | 基礎控除（住民税） | 所得税とは額が違う |
 
-「控除の総額」を出したい場合は `salary_income_deduction + social_insurance_total + 基礎控除`
-で求める。**逆算（年収 − 課税所得）では出せない。**課税所得は 1,000 円未満を切り捨てているため
-0〜999 円ずれる（Issue #67）。
+「控除の総額」は所得税なら
+`salary_income_deduction + social_insurance_total + basic_deduction_income_tax`、
+住民税なら末項を `basic_deduction_resident_tax` に替えて求める。
+**逆算（年収 − 課税所得）では出せない**。課税所得は 1,000 円未満を切り捨てており、
+さらに控除が年収を上回る低い年収帯では 0 で下げ止まるため、差は 1,000 円に収まらない（Issue #67）。
 
 ## 列を追加するとき
 

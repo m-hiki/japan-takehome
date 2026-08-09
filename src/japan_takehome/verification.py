@@ -289,6 +289,7 @@ def _income_tax_steps(system: YearSystem, row: BurdenRow, total_income: int) -> 
         _yen(total_income),
     )
     yield Step("基礎控除（所得税）", "合計所得金額に対応する区分", _yen(basic.income_tax))
+    _check("基礎控除（所得税）", row.basic_deduction_income_tax, basic.income_tax)
     yield Step(
         "課税所得（所得税）",
         f"floor_1000({_yen(row.annual_income)} − {_yen(row.salary_income_deduction)}"
@@ -354,6 +355,7 @@ def _resident_tax_steps(system: YearSystem, row: BurdenRow, total_income: int) -
         return
 
     yield Step("基礎控除（住民税）", "所得税とは別の額", _yen(basic.resident_tax))
+    _check("基礎控除（住民税）", row.basic_deduction_resident_tax, basic.resident_tax)
     yield Step(
         "課税所得（住民税）",
         f"floor_1000({_yen(row.annual_income)} − {_yen(row.salary_income_deduction)}"
