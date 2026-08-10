@@ -515,3 +515,50 @@ class TestBasicDeductionColumns:
 
         assert row.basic_deduction_income_tax == income_tax
         assert row.basic_deduction_resident_tax == resident_tax
+
+
+class TestHighIncomeBrackets:
+    """高額帯の分岐（Issue #75）。
+
+    2,000 万円までは所得税が 33% 止まりで、40% / 45% の区分にも基礎控除の逓減にも
+    届いていなかった。年収ベースの境界は課税所得の壁より 400 万円ほど上にずれる。
+    """
+
+    @pytest.mark.parametrize(
+        ("year", "income", "expected"),
+        [
+            (2026, 25_000_000, 620_000),  # 40% 区分だが基礎控除はまだ満額
+            (2026, 25_500_000, 480_000),  # ここから逓減が始まる
+            (2026, 26_200_000, 320_000),
+            (2026, 26_500_000, 160_000),
+            (2026, 27_000_000, 0),  # 合計所得 2,500 万円超で消失
+        ],
+    )
+    def test_基礎控除の逓減区分を通る(self, system_data: SystemData, year: int, income: int, expected: int) -> None:
+        # 各区分の幅は年収にして 50 万円しかないため TARGET_INCOMES では通らない。
+        row = calculate_burden(system_data.for_year(year), income)
+
+        assert row.basic_deduction_income_tax == expected
+
+    @pytest.mark.parametrize(
+        ("year", "income", "expected_rate"),
+        [
+            (2026, 20_000_000, "0.33"),  # 収録範囲の従来の上限はここ止まりだった
+            (2026, 25_000_000, "0.40"),
+            (2026, 50_000_000, "0.45"),
+            (1995, 40_000_000, "0.50"),  # 1995 年の最高税率は 50%
+        ],
+    )
+    def test_最高税率の区分に届く(self, system_data: SystemData, year: int, income: int, expected_rate: str) -> None:
+        system = system_data.for_year(year)
+        row = calculate_burden(system, income)
+        brackets = sorted(system.income_tax_brackets, key=lambda b: (b.upper_bound is None, b.upper_bound or 0))
+        applied = next(
+            b for b in brackets if b.upper_bound is None or row.taxable_income_for_income_tax <= b.upper_bound
+        )
+
+        assert applied.rate == Decimal(expected_rate)
+
+    def test_収録範囲が1億円まで広がっている(self) -> None:
+        assert max(TARGET_INCOMES) == 100_000_000
+        assert 25_000_000 in TARGET_INCOMES  # 40% 区分と基礎控除満額が同居する唯一の帯

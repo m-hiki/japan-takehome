@@ -41,13 +41,23 @@ def format_year_ranges(years: Sequence[int]) -> str:
     return ", ".join(str(first) if first == last else f"{first}-{last}" for first, last in ranges)
 
 
+def resolve_target_years(system_data: SystemData) -> list[int]:
+    """データセットに現れる年（昇順）。
+
+    `TARGET_YEARS` と制度データが揃っている年の積。`available_years` をそのまま使うと
+    `TARGET_YEARS` の外にある年まで数えてしまうため、行数を語る側（`verification.py` の
+    「全 N 行」）もここを経由する。
+    """
+    return [year for year in TARGET_YEARS if year in system_data.available_years]
+
+
 def build_rows(system_data: SystemData, conditions: Conditions = DEFAULT_CONDITIONS) -> list[BurdenRow]:
     """制度データが揃っている年について、全年収帯の計算結果を返す。
 
     `conditions` は既定で Issue #1 の固定条件。都道府県は健康保険料率の選択に、
     年齢は介護保険料の有無に効く。
     """
-    years = [year for year in TARGET_YEARS if year in system_data.available_years]
+    years = resolve_target_years(system_data)
     if not years:
         raise ValueError("計算可能な年の制度データがない")
 
