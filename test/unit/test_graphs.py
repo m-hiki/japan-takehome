@@ -1,11 +1,30 @@
-"""グラフの軸目盛りのユニットテスト。
+"""グラフのユニットテスト。
 
-PNG 自体は環境によってバイト単位で一致しないため比較しない（CI も continue-on-error）。
-代わりに、描画前に決まる目盛りの選び方だけを検査する。
+PNG 自体は環境によってバイト単位で一致しないため比較しない。代わりに、描画前に決まる
+目盛りの選び方と、**どのデータセットから描いたか**の印（Issue #77）を検査する。
 """
 
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+from japan_takehome import graphs
 from japan_takehome.graphs import ORDINAL_BLUE, TREND_INCOMES, _income_label, _year_ticks
 from japan_takehome.models.conditions import TARGET_INCOMES
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+@pytest.fixture
+def dataset_csv(tmp_path: Path) -> Path:
+    """コミット済みの生成データセットを一時ディレクトリへ写したもの。
+
+    元ファイルを書き換えるテストがあるため、実物は触らない。
+    """
+    target = tmp_path / "burden_table.csv"
+    target.write_bytes((REPO_ROOT / "data" / "generated" / "burden_table.csv").read_bytes())
+    return target
 
 
 class TestYearTicks:
@@ -59,3 +78,46 @@ class TestTrendIncomes:
     def test_色の数と一致する(self) -> None:
         # `zip(..., strict=True)` が投げる側の対。帯を足して色を足し忘れると生成が落ちる。
         assert len(TREND_INCOMES) == len(ORDINAL_BLUE)
+
+
+class TestFreshness:
+    """グラフが現在の生成データセットから描かれているかの検証（Issue #77）。
+
+    PNG はバイト再現しないため `git diff` では古さを判定できない。描いたときの
+    データセットのハッシュを PNG に埋め、それを照合する方式を採っている。
+    """
+
+    def test_描いた直後は最新と判定される(self, tmp_path: Path, dataset_csv: Path) -> None:
+        graphs.plot(dataset_csv, tmp_path)
+
+        assert graphs.verify_freshness(dataset_csv, tmp_path) == []
+
+    def test_データだけ変えると全枚数が古いと判定される(self, tmp_path: Path, dataset_csv: Path) -> None:
+        graphs.plot(dataset_csv, tmp_path)
+        # 中身が 1 バイトでも変われば別のデータセットとして扱う。
+        dataset_csv.write_bytes(dataset_csv.read_bytes() + b"\n")
+
+        assert graphs.verify_freshness(dataset_csv, tmp_path) == graphs.expected_outputs(tmp_path)
+
+    def test_ファイルが無ければ古いと判定される(self, tmp_path: Path, dataset_csv: Path) -> None:
+        graphs.plot(dataset_csv, tmp_path)
+        missing = graphs.expected_outputs(tmp_path)[0]
+        missing.unlink()
+
+        assert missing in graphs.verify_freshness(dataset_csv, tmp_path)
+
+    def test_印のないPNGは古いと判定される(self, tmp_path: Path, dataset_csv: Path) -> None:
+        # Issue #77 より前に描かれた PNG には印が無い。それを「最新」と誤判定しないこと。
+        graphs.plot(dataset_csv, tmp_path)
+        target = graphs.expected_outputs(tmp_path)[0]
+        with Image.open(target) as image:
+            image.save(target, "PNG")  # メタデータを落として保存し直す
+
+        assert graphs.read_source_digest(target) is None
+        assert target in graphs.verify_freshness(dataset_csv, tmp_path)
+
+    def test_4枚すべてに同じ印が入る(self, tmp_path: Path, dataset_csv: Path) -> None:
+        graphs.plot(dataset_csv, tmp_path)
+        digests = {graphs.read_source_digest(path) for path in graphs.expected_outputs(tmp_path)}
+
+        assert digests == {graphs.dataset_digest(dataset_csv)}
