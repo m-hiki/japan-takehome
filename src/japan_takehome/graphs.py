@@ -6,6 +6,7 @@ ordinal ランプ、内訳グラフの費目は「識別」なので categorical
 `docs/dataset-columns.md` を参照）。
 """
 
+import hashlib
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Literal
@@ -18,6 +19,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import pandas as pd  # noqa: E402
 from matplotlib.axes import Axes  # noqa: E402
 from matplotlib.figure import Figure  # noqa: E402
+from PIL import Image  # noqa: E402
 
 from japan_takehome.configs.log import logger  # noqa: E402
 
@@ -52,7 +54,31 @@ BREAKDOWN_COMPONENTS: tuple[tuple[str, str], ...] = (
 _SAVE_METADATA = {"Software": "japan-takehome"}
 """matplotlib のバージョン文字列が PNG に混ざると差分が出るため固定する。"""
 
+OUTPUT_NAMES: tuple[str, ...] = (
+    "effective_burden_rate_trend.png",
+    "take_home_rate_trend.png",
+    "burden_breakdown_by_income.png",
+    "labor_cost_breakdown.png",
+)
+"""`graphs/` に置くファイル。描く側と検証する側で同じ並びを使う。"""
+
+SOURCE_DIGEST_KEY = "DatasetSHA256"
+"""PNG に埋める「どの生成データセットから描いたか」の印（tEXt チャンクのキー）。
+
+**PNG はバイト単位で再現しないため、`git diff` では古さを検出できない**（macOS と Linux で
+アンチエイリアスが変わる）。そこで元データのハッシュだけを PNG に持たせ、
+現在の `burden_table.csv` と一致するかを検証する（`verify_freshness`）。バイト一致は
+要求せず由来だけを見るので、OS 差では落ちない。
+
+`data/generated` が動いたのにグラフを描き直し忘れる事故が実際に起きたため入れた（Issue #77）。
+"""
+
 _DPI = 144
+
+
+def expected_outputs(output_dir: Path) -> list[Path]:
+    """このリポジトリが持つべきグラフのパス。"""
+    return [output_dir / name for name in OUTPUT_NAMES]
 
 
 def _apply_style() -> None:
@@ -122,14 +148,59 @@ def _income_label(income: int) -> str:
     return f"¥{millions:.0f}M" if income % 1_000_000 == 0 else f"¥{millions:.1f}M"
 
 
-def _save(fig: Figure, path: Path) -> None:
+def _save(fig: Figure, path: Path, source_digest: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path, dpi=_DPI, bbox_inches="tight", metadata=_SAVE_METADATA)
+    fig.savefig(path, dpi=_DPI, bbox_inches="tight", metadata=_SAVE_METADATA | {SOURCE_DIGEST_KEY: source_digest})
     plt.close(fig)
     logger.info("生成: %s", path)
 
 
-def _plot_rate_trend(frame: pd.DataFrame, column: str, title: str, subtitle: str, path: Path) -> None:
+def dataset_digest(dataset_path: Path) -> str:
+    """生成データセットの内容ハッシュ。グラフの由来を表す印になる。"""
+    return hashlib.sha256(dataset_path.read_bytes()).hexdigest()
+
+
+def read_source_digest(png_path: Path) -> str | None:
+    """PNG に埋まっている元データのハッシュ。印が無ければ `None`。
+
+    Issue #77 より前に描かれた PNG には印が無いため、`None` は「古い」として扱う。
+    描画が中断して壊れたファイルが残っている場合も、読めない＝印が無いとみなす
+    （`make plot` をやり直せば直る状態なので、検証の答えとしては「古い」で正しい）。
+    壊れ方によって `UnidentifiedImageError` と素の `OSError` のどちらも飛ぶため
+    `OSError` で受ける。
+
+    ただし**ファイルに届かない類の失敗は「印が無い」ではない**ので素通しする。存在しないパス・
+    ディレクトリ指定は呼び出し側のバグで、権限エラーは環境の問題。ここで握り潰すと
+    「グラフが古い」と報告してしまい、`make plot` をやり直しても直らない原因を探すことになる。
+    """
+    try:
+        with Image.open(png_path) as image:
+            value = image.info.get(SOURCE_DIGEST_KEY)
+            # 印は IDAT より前に入るので、`Image.open` は書きかけの PNG でも印だけ読めてしまう
+            # （遅延読み込みのため）。それを「印がある＝最新」と答えると、壊れた画像が
+            # README に貼られたまま CI を通る。チャンクの CRC まで見て弾く。
+            # ピクセルのデコードはしないので、4 枚でも 1 ミリ秒に満たない。
+            image.verify()
+    except (FileNotFoundError, IsADirectoryError, PermissionError):
+        raise
+    except OSError:
+        return None
+    return value if isinstance(value, str) else None
+
+
+def verify_freshness(dataset_path: Path, output_dir: Path) -> list[Path]:
+    """現在の生成データセットから描かれていないグラフを返す（空なら最新）。
+
+    ファイルが無い場合も「古い」として返す。`make plot` を実行せずに検証できるので、
+    描き直しのコストなしに CI へ入れられる。
+    """
+    expected = dataset_digest(dataset_path)
+    return [path for path in expected_outputs(output_dir) if not path.is_file() or read_source_digest(path) != expected]
+
+
+def _plot_rate_trend(
+    frame: pd.DataFrame, column: str, title: str, subtitle: str, path: Path, source_digest: str
+) -> None:
     """年収帯別に率の推移を描く（線 2px・マーカー 8px・凡例あり）。"""
     fig, ax = plt.subplots(figsize=(9, 5))
     for color, income in zip(ORDINAL_BLUE, TREND_INCOMES, strict=True):
@@ -164,10 +235,10 @@ def _plot_rate_trend(frame: pd.DataFrame, column: str, title: str, subtitle: str
     for text in legend.get_texts():
         text.set_color(INK_SECONDARY)
 
-    _save(fig, path)
+    _save(fig, path, source_digest)
 
 
-def plot_burden_breakdown(frame: pd.DataFrame, path: Path) -> None:
+def plot_burden_breakdown(frame: pd.DataFrame, path: Path, source_digest: str) -> None:
     """最新年について、年収帯ごとの負担内訳（対年収比）を横積み棒で描く。"""
     year = int(frame["year"].max())
     target = frame[frame["year"] == year].sort_values("annual_income")
@@ -219,7 +290,7 @@ def plot_burden_breakdown(frame: pd.DataFrame, path: Path) -> None:
     for text in legend.get_texts():
         text.set_color(INK_SECONDARY)
 
-    _save(fig, path)
+    _save(fig, path, source_digest)
 
 
 LABOR_COST_COMPONENTS: tuple[tuple[str, str], ...] = (
@@ -230,7 +301,7 @@ LABOR_COST_COMPONENTS: tuple[tuple[str, str], ...] = (
 """総人件費の内訳。左から «手取り / 本人負担 / 事業主負担» の順に積む。"""
 
 
-def plot_labor_cost_breakdown(frame: pd.DataFrame, path: Path) -> None:
+def plot_labor_cost_breakdown(frame: pd.DataFrame, path: Path, source_digest: str) -> None:
     """最新年について「会社が支払う総額」がどう分配されるかを横積み棒で描く。
 
     額面年収は総人件費の一部でしかない。手取りが総人件費に占める割合を直接ラベルする。
@@ -288,7 +359,7 @@ def plot_labor_cost_breakdown(frame: pd.DataFrame, path: Path) -> None:
     for text in legend.get_texts():
         text.set_color(INK_SECONDARY)
 
-    _save(fig, path)
+    _save(fig, path, source_digest)
 
 
 def plot(dataset_path: Path, output_dir: Path) -> list[Path]:
@@ -296,12 +367,11 @@ def plot(dataset_path: Path, output_dir: Path) -> list[Path]:
     if not dataset_path.is_file():
         raise FileNotFoundError(f"データセットが見つからない（先に generate を実行する）: {dataset_path}")
     frame = pd.read_csv(dataset_path)
+    digest = dataset_digest(dataset_path)
     _apply_style()
 
-    burden_path = output_dir / "effective_burden_rate_trend.png"
-    take_home_path = output_dir / "take_home_rate_trend.png"
-    breakdown_path = output_dir / "burden_breakdown_by_income.png"
-    labor_cost_path = output_dir / "labor_cost_breakdown.png"
+    outputs = expected_outputs(output_dir)
+    burden_path, take_home_path, breakdown_path, labor_cost_path = outputs
 
     _plot_rate_trend(
         frame,
@@ -309,6 +379,7 @@ def plot(dataset_path: Path, output_dir: Path) -> list[Path]:
         "Effective burden rate by income band",
         "Taxes and social insurance as a share of annual income · Tokyo / under 40 / no dependents",
         burden_path,
+        digest,
     )
     _plot_rate_trend(
         frame,
@@ -316,8 +387,9 @@ def plot(dataset_path: Path, output_dir: Path) -> list[Path]:
         "Take-home rate by income band",
         "Take-home pay as a share of annual income · Tokyo / under 40 / no dependents",
         take_home_path,
+        digest,
     )
-    plot_burden_breakdown(frame, breakdown_path)
-    plot_labor_cost_breakdown(frame, labor_cost_path)
+    plot_burden_breakdown(frame, breakdown_path, digest)
+    plot_labor_cost_breakdown(frame, labor_cost_path, digest)
 
-    return [burden_path, take_home_path, breakdown_path, labor_cost_path]
+    return outputs

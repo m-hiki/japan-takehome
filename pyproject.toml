@@ -20,6 +20,7 @@ dependencies = [
     "pandas>=2.2",     # データフレーム・CSV 出力
     "pyarrow>=17",     # parquet 出力
     "matplotlib>=3.9", # グラフ生成（PNG を graphs/ にコミット）
+    "pillow>=11",      # PNG のメタデータ読み取り（グラフの由来検証。matplotlib 経由でなく直接使う）
 ]
 
 [project.scripts]

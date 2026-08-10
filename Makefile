@@ -90,8 +90,8 @@ build-all: generate export-json docs plot  ## データセット・JSON・検算
 # 差分の検出だけでは、パイプラインが新しいファイルを吐き始めたときに取りこぼす（未追跡ファイルは
 # git diff に出ない）。そのため未追跡ファイルも別に見る。
 #
-# グラフの PNG は matplotlib / freetype のビルド差で 1 バイト単位の差が出うるため対象外
-# （CI では警告として別ステップで見ている）。
+# グラフの PNG は matplotlib / freetype のビルド差で 1 バイト単位の差が出うるため対象外。
+# 代わりに verify-graphs が「どのデータセットから描いたか」を PNG のメタデータで照合する。
 #
 # docs は人が書くものが大半なので、生成物のファイルだけを名指しで対象にする
 # （docs 全体を見ると、書きかけのドキュメントがあるだけで CI が落ちてしまう）。
@@ -104,6 +104,17 @@ verify-generated: generate export-json docs  ## 生成物が data/raw から再�
 		[ -z "$$untracked" ] \
 		|| { echo "❌ data/generated に未追跡の成果物がある:"; echo "$$untracked" | sed 's/^/   /'; exit 1; }
 	@echo "✅ data/generated is reproducible"
+
+# PNG はバイト再現しないので git diff では古さを判定できない。描いたときのデータセットの
+# ハッシュを PNG に埋めてあるので、それを照合する（描き直さないため速い・Issue #77）。
+#
+# 照合相手は data/generated の CSV なので、先に generate を走らせる。これが無いと
+# 「data/raw を編集 → generate を忘れる」状態で古い CSV と照合してしまい、誤って通る。
+.PHONY: verify-graphs
+verify-graphs: generate  ## graphs が現在の data/generated から描かれているか検証
+	@echo "🖼  verify graphs"
+	@$(UV) run japan-takehome verify-graphs \
+		|| { echo "❌ グラフが古い。make plot の結果をコミットする"; exit 1; }
 
 # =============================================================================
 # リリース
@@ -129,5 +140,5 @@ fix: lint-fix format
 
 # CI が fail 条件として見るものと同じ範囲。手元で `make ci` が通れば CI も通る。
 .PHONY: ci
-ci: check test verify-generated  ## CI と同じ検証を手元で実行
+ci: check test verify-generated verify-graphs  ## CI と同じ検証を手元で実行
 	@echo "🏗️  CI checks completed successfully"

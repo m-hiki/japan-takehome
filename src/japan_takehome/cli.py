@@ -1,7 +1,8 @@
 """CLI の定義。
 
 `generate`（data/raw → data/generated）、`export-json`（data/raw → data/generated/system.json）、
-`docs`（data/raw → docs/verification.md）、`plot`（data/generated → graphs）の 4 コマンド。
+`docs`（data/raw → docs/verification.md）、`plot`（data/generated → graphs）、
+`verify-graphs`（graphs が現在の data/generated 由来かの検証）の 5 コマンド。
 いずれも make から呼ばれる。
 
 **各コマンドはパスを渡してユースケースを呼び、結果をログに出すだけ**にする。
@@ -48,3 +49,18 @@ def plot() -> None:
     """生成データセットからグラフを再生成する。"""
     outputs = graphs.plot(paths.burden_table_csv, paths.graphs_dir)
     logger.info("完了: %d 件のグラフ", len(outputs))
+
+
+@app.command(name="verify-graphs")
+def verify_graphs() -> None:
+    """グラフが現在の生成データセットから描かれているかを検証する。
+
+    PNG はバイト単位で再現しないため `git diff` では古さを判定できない。埋め込んだ
+    元データのハッシュだけを照合するので、描き直さずに済み OS 差でも落ちない（Issue #77）。
+    """
+    stale = graphs.verify_freshness(paths.burden_table_csv, paths.graphs_dir)
+    if stale:
+        for path in stale:
+            logger.error("グラフが古い: %s", path)
+        raise typer.Exit(code=1)
+    logger.info("グラフは最新（%d 件）", len(graphs.OUTPUT_NAMES))
