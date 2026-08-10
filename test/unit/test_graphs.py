@@ -152,8 +152,11 @@ class TestFreshness:
     def test_印のないPNGは古いと判定される(self, plotted: Workspace) -> None:
         # Issue #77 より前に描かれた PNG には印が無い。それを「最新」と誤判定しないこと。
         target = plotted.outputs[0]
+        # `Image.open` は遅延読み込みなので、開いたまま同じパスへ保存すると読み出し中の
+        # 元データを踏む。`copy()` でピクセルを読み切り、閉じてから書き直す。
         with Image.open(target) as image:
-            image.save(target, "PNG")  # メタデータを落として保存し直す
+            stripped = image.copy()  # メタデータは引き継がれない
+        stripped.save(target, "PNG")
 
         assert graphs.read_source_digest(target) is None
         assert graphs.verify_freshness(plotted.dataset, plotted.output_dir) == [target]
