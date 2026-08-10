@@ -5,6 +5,7 @@
 機械的に検査する。
 """
 
+import csv
 import re
 from collections import Counter
 from pathlib import Path
@@ -183,6 +184,53 @@ class TestDatasetColumns:
         # CSV / parquet の列順は `BurdenRow` の定義順そのものだと表の前文が約束している。
         # 末尾に足す限り並びは変わらないため、ずれたら表への追記位置が間違っている。
         assert self._documented_columns() == list(BurdenRow.model_fields)
+
+
+class TestDatasetSize:
+    """`docs/` が手書きしているデータセットの行数が `burden_table.csv` の実際と一致する。
+
+    再実装者は「全 N 行が一致すれば正しい」という基準としてこの数を読む。年や年収帯を足すと
+    実ファイルだけが伸びて、散文の N が古いまま残る（Issue #75 で 512 → 800 に手で直した箇所）。
+    `docs/verification.md` は生成物なので自動で追従するが、ここに挙げる 2 箇所は手書き。
+    """
+
+    TABLE = REPO_ROOT / "data" / "generated" / "burden_table.csv"
+
+    @classmethod
+    def _dimensions(cls) -> tuple[int, int, int]:
+        """`burden_table.csv` の（年数, 年収帯数, 行数）。"""
+        rows = list(csv.DictReader(cls.TABLE.read_text(encoding="utf-8").splitlines()))
+        return (
+            len({row["year"] for row in rows}),
+            len({row["annual_income"] for row in rows}),
+            len(rows),
+        )
+
+    def test_年数と年収帯数の積が実ファイルと一致する(self) -> None:
+        years, incomes, rows = self._dimensions()
+        found = [
+            (path.name, match)
+            for path in _markdown_files()
+            for match in re.findall(r"(\d+) 年 × (\d+) 年収帯 = ([\d,]+) 行", path.read_text(encoding="utf-8"))
+        ]
+
+        assert found, "«N 年 × M 年収帯 = R 行» と書いた箇所が 1 つもない（表現を変えたなら本テストも直す）"
+        for name, (stated_years, stated_incomes, stated_rows) in found:
+            stated = (int(stated_years), int(stated_incomes), int(stated_rows.replace(",", "")))
+
+            assert stated == (years, incomes, rows), f"{name} の «年 × 年収帯 = 行» が実ファイルと違う"
+
+    def test_再現行数が実ファイルと一致する(self) -> None:
+        _years, _incomes, rows = self._dimensions()
+        found = [
+            (path.name, stated)
+            for path in _markdown_files()
+            for stated in re.findall(r"([\d,]+) 行を再現", path.read_text(encoding="utf-8"))
+        ]
+
+        assert found, "«N 行を再現» と書いた箇所が 1 つもない（表現を変えたなら本テストも直す）"
+        for name, stated in found:
+            assert int(stated.replace(",", "")) == rows, f"{name} の «{stated} 行を再現» が実ファイルと違う"
 
 
 def test_端数処理の一覧が実在する関数を指している() -> None:

@@ -526,20 +526,25 @@ class TestHighIncomeBrackets:
     """
 
     @pytest.mark.parametrize(
-        ("year", "income", "expected"),
+        ("year", "income", "income_tax", "resident_tax"),
         [
-            (2026, 25_000_000, 620_000),  # 40% 区分だが基礎控除はまだ満額
-            (2026, 25_500_000, 480_000),  # ここから逓減が始まる
-            (2026, 26_200_000, 320_000),
-            (2026, 26_500_000, 160_000),
-            (2026, 27_000_000, 0),  # 合計所得 2,500 万円超で消失
+            (2026, 25_000_000, 620_000, 430_000),  # 40% 区分だが基礎控除はまだ満額
+            (2026, 25_500_000, 480_000, 430_000),  # 所得税だけ逓減が始まる（住民税はまだ満額）
+            (2026, 26_200_000, 320_000, 290_000),
+            (2026, 26_500_000, 160_000, 150_000),
+            (2026, 27_000_000, 0, 0),  # 合計所得 2,500 万円超で消失
         ],
     )
-    def test_基礎控除の逓減区分を通る(self, system_data: SystemData, year: int, income: int, expected: int) -> None:
+    def test_基礎控除の逓減区分を通る(
+        self, system_data: SystemData, year: int, income: int, income_tax: int, resident_tax: int
+    ) -> None:
         # 各区分の幅は年収にして 50 万円しかないため TARGET_INCOMES では通らない。
+        # 所得税と住民税で逓減の始まる合計所得が違うため、片方だけ固定しても区分の
+        # 選び方がずれたことに気づけない（`TestBasicDeductionColumns` は自己整合しか見ない）。
         row = calculate_burden(system_data.for_year(year), income)
 
-        assert row.basic_deduction_income_tax == expected
+        assert row.basic_deduction_income_tax == income_tax
+        assert row.basic_deduction_resident_tax == resident_tax
 
     @pytest.mark.parametrize(
         ("year", "income", "expected_rate"),
