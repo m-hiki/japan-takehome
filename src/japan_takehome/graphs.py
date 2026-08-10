@@ -166,10 +166,22 @@ def read_source_digest(png_path: Path) -> str | None:
     Issue #77 より前に描かれた PNG には印が無いため、`None` は「古い」として扱う。
     描画が中断して壊れたファイルが残っている場合も、読めない＝印が無いとみなす
     （`make plot` をやり直せば直る状態なので、検証の答えとしては「古い」で正しい）。
+    壊れ方によって `UnidentifiedImageError` と素の `OSError` のどちらも飛ぶため
+    `OSError` で受ける。
+
+    ただし**存在しないパスは「印が無い」ではなく呼び出し側のバグ**なので素通しする。
+    ここで握り潰すと、パスを取り違えた検証が黙って「全部古い」と答えてしまう。
     """
     try:
         with Image.open(png_path) as image:
             value = image.info.get(SOURCE_DIGEST_KEY)
+            # 印は IDAT より前に入るので、`Image.open` は書きかけの PNG でも印だけ読めてしまう
+            # （遅延読み込みのため）。それを「印がある＝最新」と答えると、壊れた画像が
+            # README に貼られたまま CI を通る。チャンクの CRC まで見て弾く。
+            # ピクセルのデコードはしないので、4 枚でも 1 ミリ秒に満たない。
+            image.verify()
+    except (FileNotFoundError, IsADirectoryError):
+        raise
     except OSError:
         return None
     return value if isinstance(value, str) else None

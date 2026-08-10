@@ -13,10 +13,12 @@ import tomllib
 from pathlib import Path
 
 import pytest
+from pytest_mock import MockerFixture
 from typer.testing import CliRunner
 
-from japan_takehome import export_json, verification
+from japan_takehome import export_json, graphs, verification
 from japan_takehome.cli import app
+from japan_takehome.configs.config import paths
 from japan_takehome.loaders.raw import SystemData
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -57,7 +59,7 @@ def test_モジュールとして実行できる() -> None:
     assert "export-json" in output
 
 
-@pytest.mark.parametrize("command", ["generate", "export-json", "docs", "plot"])
+@pytest.mark.parametrize("command", ["generate", "export-json", "docs", "plot", "verify-graphs"])
 def test_各コマンドがヘルプを返す(command: str) -> None:
     result = runner.invoke(app, [command, "--help"])
 
@@ -70,6 +72,39 @@ def test_引数なしならヘルプを出して終わる() -> None:
 
     assert result.exit_code != 0
     assert "Usage:" in result.output
+
+
+class TestVerifyGraphsCommand:
+    """`verify-graphs` の終了コード（Issue #77）。
+
+    古さの判定そのものは `test_graphs.py` で見ているので、ここでは
+    **CI が fail 条件として読む終了コード**と、渡しているパスだけを固定する。
+    実データを描き直すと遅いうえ、判定ロジックの二重テストになる。
+    """
+
+    def test_最新なら成功する(self, mocker: MockerFixture) -> None:
+        mocker.patch.object(graphs, "verify_freshness", return_value=[])
+
+        result = runner.invoke(app, ["verify-graphs"])
+
+        assert result.exit_code == 0, result.output
+
+    def test_古ければ終了コード1で落ちる(self, mocker: MockerFixture) -> None:
+        # ここが 0 のままだと CI が素通りし、Issue #77 の事故（グラフの描き直し忘れ）が再発する。
+        stale = mocker.patch.object(graphs, "verify_freshness", return_value=[Path("graphs/take_home_rate_trend.png")])
+
+        result = runner.invoke(app, ["verify-graphs"])
+
+        assert result.exit_code == 1, result.output
+        assert stale.call_count == 1
+
+    def test_生成データセットとgraphsを照合する(self, mocker: MockerFixture) -> None:
+        # 引数を取り違えると、常に「最新」あるいは常に「古い」と答える検証になる。
+        stale = mocker.patch.object(graphs, "verify_freshness", return_value=[])
+
+        runner.invoke(app, ["verify-graphs"])
+
+        stale.assert_called_once_with(paths.burden_table_csv, paths.graphs_dir)
 
 
 class TestWriteBelongsToModules:
