@@ -169,8 +169,9 @@ def read_source_digest(png_path: Path) -> str | None:
     壊れ方によって `UnidentifiedImageError` と素の `OSError` のどちらも飛ぶため
     `OSError` で受ける。
 
-    ただし**存在しないパスは「印が無い」ではなく呼び出し側のバグ**なので素通しする。
-    ここで握り潰すと、パスを取り違えた検証が黙って「全部古い」と答えてしまう。
+    ただし**ファイルに届かない類の失敗は「印が無い」ではない**ので素通しする。存在しないパス・
+    ディレクトリ指定は呼び出し側のバグで、権限エラーは環境の問題。ここで握り潰すと
+    「グラフが古い」と報告してしまい、`make plot` をやり直しても直らない原因を探すことになる。
     """
     try:
         with Image.open(png_path) as image:
@@ -180,7 +181,7 @@ def read_source_digest(png_path: Path) -> str | None:
             # README に貼られたまま CI を通る。チャンクの CRC まで見て弾く。
             # ピクセルのデコードはしないので、4 枚でも 1 ミリ秒に満たない。
             image.verify()
-    except (FileNotFoundError, IsADirectoryError):
+    except (FileNotFoundError, IsADirectoryError, PermissionError):
         raise
     except OSError:
         return None

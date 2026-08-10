@@ -192,6 +192,16 @@ class TestFreshness:
         with pytest.raises(IsADirectoryError):
             graphs.read_source_digest(tmp_path)
 
+    def test_権限がなければ古い判定ではなく例外になる(self, plotted: Workspace) -> None:
+        # 環境の問題を「グラフが古い」と報告すると、make plot をやり直しても直らない原因を探すことになる。
+        target = plotted.outputs[0]
+        target.chmod(0o000)
+        try:
+            with pytest.raises(PermissionError):
+                graphs.read_source_digest(target)
+        finally:
+            target.chmod(0o644)
+
     def test_出力先が空なら全枚数が古いと判定される(self, tmp_path: Path, dataset_csv: Path) -> None:
         # `make plot` を一度も走らせていない状態。描かずに検証できることの裏返しでもある。
         assert graphs.verify_freshness(dataset_csv, tmp_path) == graphs.expected_outputs(tmp_path)
