@@ -16,7 +16,7 @@ import matplotlib
 matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt  # noqa: E402
-import pandas as pd
+import pandas as pd  # noqa: E402
 from matplotlib.axes import Axes  # noqa: E402
 from matplotlib.figure import Figure  # noqa: E402
 from PIL import Image  # noqa: E402
@@ -54,19 +54,13 @@ BREAKDOWN_COMPONENTS: tuple[tuple[str, str], ...] = (
 _SAVE_METADATA = {"Software": "japan-takehome"}
 """matplotlib のバージョン文字列が PNG に混ざると差分が出るため固定する。"""
 
-OUTPUT_NAMES = (
+OUTPUT_NAMES: tuple[str, ...] = (
     "effective_burden_rate_trend.png",
     "take_home_rate_trend.png",
     "burden_breakdown_by_income.png",
     "labor_cost_breakdown.png",
 )
 """`graphs/` に置くファイル。描く側と検証する側で同じ並びを使う。"""
-
-
-def expected_outputs(output_dir: Path) -> list[Path]:
-    """このリポジトリが持つべきグラフのパス。"""
-    return [output_dir / name for name in OUTPUT_NAMES]
-
 
 SOURCE_DIGEST_KEY = "DatasetSHA256"
 """PNG に埋める「どの生成データセットから描いたか」の印（tEXt チャンクのキー）。
@@ -80,6 +74,11 @@ SOURCE_DIGEST_KEY = "DatasetSHA256"
 """
 
 _DPI = 144
+
+
+def expected_outputs(output_dir: Path) -> list[Path]:
+    """このリポジトリが持つべきグラフのパス。"""
+    return [output_dir / name for name in OUTPUT_NAMES]
 
 
 def _apply_style() -> None:
@@ -165,9 +164,14 @@ def read_source_digest(png_path: Path) -> str | None:
     """PNG に埋まっている元データのハッシュ。印が無ければ `None`。
 
     Issue #77 より前に描かれた PNG には印が無いため、`None` は「古い」として扱う。
+    描画が中断して壊れたファイルが残っている場合も、読めない＝印が無いとみなす
+    （`make plot` をやり直せば直る状態なので、検証の答えとしては「古い」で正しい）。
     """
-    with Image.open(png_path) as image:
-        value = image.info.get(SOURCE_DIGEST_KEY)
+    try:
+        with Image.open(png_path) as image:
+            value = image.info.get(SOURCE_DIGEST_KEY)
+    except OSError:
+        return None
     return value if isinstance(value, str) else None
 
 
@@ -353,7 +357,8 @@ def plot(dataset_path: Path, output_dir: Path) -> list[Path]:
     digest = dataset_digest(dataset_path)
     _apply_style()
 
-    burden_path, take_home_path, breakdown_path, labor_cost_path = expected_outputs(output_dir)
+    outputs = expected_outputs(output_dir)
+    burden_path, take_home_path, breakdown_path, labor_cost_path = outputs
 
     _plot_rate_trend(
         frame,
@@ -374,4 +379,4 @@ def plot(dataset_path: Path, output_dir: Path) -> list[Path]:
     plot_burden_breakdown(frame, breakdown_path, digest)
     plot_labor_cost_breakdown(frame, labor_cost_path, digest)
 
-    return [burden_path, take_home_path, breakdown_path, labor_cost_path]
+    return outputs

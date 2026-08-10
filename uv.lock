@@ -194,6 +194,7 @@ source = { editable = "." }
 dependencies = [
     { name = "matplotlib" },
     { name = "pandas" },
+    { name = "pillow" },
     { name = "pyarrow" },
     { name = "pydantic" },
     { name = "typer" },
@@ -212,6 +213,7 @@ dev = [
 requires-dist = [
     { name = "matplotlib", specifier = ">=3.9" },
     { name = "pandas", specifier = ">=2.2" },
+    { name = "pillow", specifier = ">=11" },
     { name = "pyarrow", specifier = ">=17" },
     { name = "pydantic", specifier = ">=2.12" },
     { name = "typer", specifier = ">=0.20" },

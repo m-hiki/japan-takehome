@@ -116,8 +116,28 @@ class TestFreshness:
         assert graphs.read_source_digest(target) is None
         assert target in graphs.verify_freshness(dataset_csv, tmp_path)
 
+    @pytest.mark.parametrize(
+        ("label", "content"),
+        [("0 バイト", b""), ("PNG ではない中身", b"not a png at all")],
+    )
+    def test_PNGとして開けないファイルは古いと判定される(
+        self, tmp_path: Path, dataset_csv: Path, label: str, content: bytes
+    ) -> None:
+        # 描画が中断すると 0 バイトのファイルが残りうる。例外を投げて CI を止めるのではなく、
+        # 「印が読めない＝古い」と答える（`make plot` をやり直せば直る状態のため）。
+        graphs.plot(dataset_csv, tmp_path)
+        target = graphs.expected_outputs(tmp_path)[0]
+        target.write_bytes(content)
+
+        assert graphs.read_source_digest(target) is None, label
+        assert target in graphs.verify_freshness(dataset_csv, tmp_path), label
+
     def test_4枚すべてに同じ印が入る(self, tmp_path: Path, dataset_csv: Path) -> None:
         graphs.plot(dataset_csv, tmp_path)
         digests = {graphs.read_source_digest(path) for path in graphs.expected_outputs(tmp_path)}
 
         assert digests == {graphs.dataset_digest(dataset_csv)}
+
+    def test_描いたパスは持つべきパスと一致する(self, tmp_path: Path, dataset_csv: Path) -> None:
+        # `plot` の戻り値と `expected_outputs` がずれると、描いた枚数と検証する枚数が食い違う。
+        assert graphs.plot(dataset_csv, tmp_path) == graphs.expected_outputs(tmp_path)

@@ -1,7 +1,8 @@
 """CLI の定義。
 
 `generate`（data/raw → data/generated）、`export-json`（data/raw → data/generated/system.json）、
-`docs`（data/raw → docs/verification.md）、`plot`（data/generated → graphs）の 4 コマンド。
+`docs`（data/raw → docs/verification.md）、`plot`（data/generated → graphs）、
+`verify-graphs`（graphs が現在の data/generated 由来かの検証）の 5 コマンド。
 いずれも make から呼ばれる。
 
 **各コマンドはパスを渡してユースケースを呼び、結果をログに出すだけ**にする。
@@ -62,4 +63,4 @@ def verify_graphs() -> None:
         for path in stale:
             logger.error("グラフが古い: %s", path)
         raise typer.Exit(code=1)
-    logger.info("グラフは最新（%d 件）", len(graphs.expected_outputs(paths.graphs_dir)))
+    logger.info("グラフは最新（%d 件）", len(graphs.OUTPUT_NAMES))

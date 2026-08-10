@@ -193,13 +193,14 @@ def test_平成19年_年収500万円(self, system_data: SystemData) -> None:
 ```bash
 make generate    # data/generated を再生成（先に走らせる）
 make plot        # graphs を再生成
-make ci          # lint / format / type-check / test + data/generated の再現性
+make ci          # lint / format / type-check / test + data/generated の再現性 + graphs の鮮度
 ```
 
 `make generate` の警告に、追加した年が残っていないことを確認する。
 
 `make ci` は `data/generated` がコミット済みの内容と一致するかまで見るので、
 `make generate` を忘れたまま `make ci` を通すことはできない。順序を逆にすると失敗する。
+`make plot` の忘れも `verify-graphs` が弾く（グラフに埋めたデータセットのハッシュを照合する）。
 
 ### 7. 差分を確認する
 
@@ -233,7 +234,7 @@ git diff -- data/generated/burden_table.csv | grep '^-' | grep -v '^---'
 | 速算表の境目で税額が飛ぶ | 控除額の誤り。境界値（`upper_bound` ちょうど）でテストする |
 | 端数が 1 円ずれる | 丸めの位置。`docs/formulas.md` の «端数処理の一覧» を確認 |
 | 「列数がヘッダーより多い」で落ちる | `source` に桁区切りのカンマ（`92,000` など）を書いて引用符で囲み忘れている。下記参照 |
-| CI のグラフ検証が赤い | 既知の挙動。OS 差でバイト一致しない（`docs/architecture.md`）。CI 全体は成功する |
+| CI が「グラフが古い」で落ちる | `make plot` を忘れている。`graphs/` も一緒にコミットする（`docs/architecture.md`） |
 
 ## 一次資料を読むときの注意
 

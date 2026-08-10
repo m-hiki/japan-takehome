@@ -107,8 +107,11 @@ verify-generated: generate export-json docs  ## 生成物が data/raw から再�
 
 # PNG はバイト再現しないので git diff では古さを判定できない。描いたときのデータセットの
 # ハッシュを PNG に埋めてあるので、それを照合する（描き直さないため速い・Issue #77）。
+#
+# 照合相手は data/generated の CSV なので、先に generate を走らせる。これが無いと
+# 「data/raw を編集 → generate を忘れる」状態で古い CSV と照合してしまい、誤って通る。
 .PHONY: verify-graphs
-verify-graphs:  ## graphs が現在の data/generated から描かれているか検証
+verify-graphs: generate  ## graphs が現在の data/generated から描かれているか検証
 	@echo "🖼  verify graphs"
 	@$(UV) run japan-takehome verify-graphs \
 		|| { echo "❌ グラフが古い。make plot の結果をコミットする"; exit 1; }
