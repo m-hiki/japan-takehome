@@ -130,5 +130,5 @@
 
 5 は実際に本リポジトリのテストでもやっている
 （[`test/unit/test_export_json.py`](../test/unit/test_export_json.py) が
-**JSON だけを読んで 512 行を再現**し、`burden_table.csv` と全列一致することを確かめる）。
+**JSON だけを読んで 800 行を再現**し、`burden_table.csv` と全列一致することを確かめる）。
 JSON に足りないものがあればこのテストが落ちる。

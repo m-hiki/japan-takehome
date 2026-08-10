@@ -4,7 +4,7 @@ PNG 自体は環境によってバイト単位で一致しないため比較し�
 代わりに、描画前に決まる目盛りの選び方だけを検査する。
 """
 
-from japan_takehome.graphs import _income_label, _year_ticks
+from japan_takehome.graphs import ORDINAL_BLUE, TREND_INCOMES, _income_label, _year_ticks
 from japan_takehome.models.conditions import TARGET_INCOMES
 
 
@@ -44,3 +44,18 @@ class TestIncomeLabel:
         labels = [_income_label(i) for i in TARGET_INCOMES]
 
         assert len(set(labels)) == len(TARGET_INCOMES)
+
+
+class TestTrendIncomes:
+    """推移グラフで描く代表帯（`TARGET_INCOMES` の部分集合）。"""
+
+    def test_収録帯のみを描く(self) -> None:
+        # `_plot_rate_trend` は `annual_income == income` で行を絞る。収録していない額が
+        # 混じっても例外にはならず、その線だけが黙って消える（凡例には残る）。
+        missing = [income for income in TREND_INCOMES if income not in TARGET_INCOMES]
+
+        assert not missing, f"TARGET_INCOMES にない年収帯を描こうとしている: {missing}"
+
+    def test_色の数と一致する(self) -> None:
+        # `zip(..., strict=True)` が投げる側の対。帯を足して色を足し忘れると生成が落ちる。
+        assert len(TREND_INCOMES) == len(ORDINAL_BLUE)

@@ -10,10 +10,12 @@
 import re
 
 import pytest
+from pytest_mock import MockerFixture
 
-from japan_takehome import verification
+from japan_takehome import pipeline, verification
 from japan_takehome.calculators.takehome import calculate_burden
 from japan_takehome.loaders.raw import SystemData
+from japan_takehome.models.conditions import TARGET_INCOMES, TARGET_YEARS
 from japan_takehome.models.result import BurdenRow
 from japan_takehome.models.system import YearSystem
 
@@ -55,3 +57,37 @@ class TestCheckGuardsColumns:
         assert markdown.count("\n## ") == len(verification.CASES)
         assert "基礎控除（所得税）" in markdown
         assert "基礎控除（住民税）" in markdown
+
+
+class TestPreambleRowCount:
+    """前文の «全 N 行» が `burden_table.csv` の実際の行数と一致する。
+
+    前文は「ここに載っているのは一部で、網羅は CSV を見ろ」と読者を誘導する。N がずれると
+    別実装者が突き合わせるべき行数を取り違える。`verification.py` は生成側と同じ
+    `resolve_target_years` を経由してこの数を出すが、経由していること自体は型に現れないため
+    （`available_years` を直接掛けても通ってしまう）、両者を突き合わせて押さえる。
+    """
+
+    @staticmethod
+    def _stated_rows(markdown: str) -> int:
+        match = re.search(r"全 ([\d,]+) 行の突き合わせには", markdown)
+        assert match, "前文に «全 N 行の突き合わせには» が見当たらない"
+        return int(match.group(1).replace(",", ""))
+
+    def test_生成される行数と一致する(self, system_data: SystemData) -> None:
+        markdown = verification.build_markdown(system_data)
+
+        assert self._stated_rows(markdown) == len(pipeline.build_rows(system_data))
+
+    def test_TARGET_YEARSの外の年を数えない(self, system_data: SystemData, mocker: MockerFixture) -> None:
+        # 翌年度の制度データを先に入れると `available_years` だけが伸びる。前文が
+        # `available_years` を直接掛けていれば、生成されない年のぶんまで数えて水増しされる。
+        mocker.patch.object(
+            SystemData,
+            "available_years",
+            new_callable=mocker.PropertyMock,
+            return_value=[*TARGET_YEARS, max(TARGET_YEARS) + 1],
+        )
+        markdown = verification.build_markdown(system_data)
+
+        assert self._stated_rows(markdown) == len(TARGET_YEARS) * len(TARGET_INCOMES)

@@ -31,9 +31,10 @@ from japan_takehome.calculators.social_insurance import (
 from japan_takehome.calculators.takehome import calculate_burden
 from japan_takehome.configs.log import logger
 from japan_takehome.loaders.raw import SystemData, load_system_data
-from japan_takehome.models.conditions import DEFAULT_CONDITIONS
+from japan_takehome.models.conditions import DEFAULT_CONDITIONS, TARGET_INCOMES
 from japan_takehome.models.result import BurdenRow
 from japan_takehome.models.system import ChildCareSupportLevy, LongTermCareRate, YearSystem
+from japan_takehome.pipeline import resolve_target_years
 
 
 @dataclass(frozen=True)
@@ -87,6 +88,12 @@ CASES: tuple[Case, ...] = (
         "賞与を夏・冬の 2 回で受けた場合。健康保険の上限は年度累計 573 万円で届かず、"
         "厚生年金の上限は支給月ごと 150 万円でこれも届かない（上限が効かない普通の帯）",
         bonuses=(750_000, 750_000),
+    ),
+    Case(
+        2026,
+        26_200_000,
+        "基礎控除が逓減する帯（合計所得 2,400 万円超で 48 万 → 32 万 → 16 万 → 0）。"
+        "各区分の幅は年収にして 50 万円しかなく、年収帯を増やしても `TARGET_INCOMES` では通らない",
     ),
     Case(
         2007,
@@ -437,7 +444,7 @@ PREAMBLE = """# 検算ベクトル
 `floor` は円未満切捨て、`floor_1000` は 1,000 円未満切捨て、`floor_100` は 100 円未満切捨て、
 `round` は円未満四捨五入を表す。
 
-**ここに載っているのは {count} 件だけで、網羅ではない。**全 512 行の突き合わせには
+**ここに載っているのは {count} 件だけで、網羅ではない。**全 {rows:,} 行の突き合わせには
 [`data/generated/burden_table.csv`](../data/generated/burden_table.csv) を使う。
 **賞与ありのケースは `burden_table.csv` に現れない**（生成データセットは賞与なし）ため、
 別実装の突き合わせはここが唯一の手掛かりになる（[`bonus-calculation.md`](./bonus-calculation.md)）。
@@ -446,7 +453,9 @@ PREAMBLE = """# 検算ベクトル
 
 def build_markdown(system_data: SystemData) -> str:
     """検算ベクトルの Markdown を組み立てる。"""
-    parts = [PREAMBLE.format(count=len(CASES))]
+    # 行数は `burden_table.csv` の実際の行数と一致させる（生成側と同じ年の絞り込みを通す）。
+    rows = len(resolve_target_years(system_data)) * len(TARGET_INCOMES)
+    parts = [PREAMBLE.format(count=len(CASES), rows=rows)]
     for case in CASES:
         conditions = DEFAULT_CONDITIONS.model_copy(update={"area_grade": case.area_grade})
         system = system_data.for_year(case.year, conditions)
