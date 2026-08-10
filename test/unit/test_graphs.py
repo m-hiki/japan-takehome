@@ -6,6 +6,7 @@ PNG 自体は環境によってバイト単位で一致しないため比較し�
 
 from collections.abc import Callable
 from pathlib import Path
+from typing import NamedTuple
 
 import pytest
 from PIL import Image
@@ -17,15 +18,59 @@ from japan_takehome.models.conditions import TARGET_INCOMES
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
+DATASET_NAME = "burden_table.csv"
+
+
+def _dataset_bytes() -> bytes:
+    return (REPO_ROOT / "data" / "generated" / DATASET_NAME).read_bytes()
+
+
 @pytest.fixture
 def dataset_csv(tmp_path: Path) -> Path:
     """コミット済みの生成データセットを一時ディレクトリへ写したもの。
 
     元ファイルを書き換えるテストがあるため、実物は触らない。
     """
-    target = tmp_path / "burden_table.csv"
-    target.write_bytes((REPO_ROOT / "data" / "generated" / "burden_table.csv").read_bytes())
+    target = tmp_path / DATASET_NAME
+    target.write_bytes(_dataset_bytes())
     return target
+
+
+class Workspace(NamedTuple):
+    """描画済みのグラフ一式を持つ作業ディレクトリ。テストごとに独立している。"""
+
+    dataset: Path
+    output_dir: Path
+
+    @property
+    def outputs(self) -> list[Path]:
+        return graphs.expected_outputs(self.output_dir)
+
+
+@pytest.fixture(scope="module")
+def _plot_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """`graphs.plot` を 1 度だけ走らせた結果。
+
+    描画は 1 回あたり 0.7 秒ほどかかる。検証の**入力**が欲しいだけのテストが毎回描き直すと、
+    ケースを足すたびにその分だけ実行時間が伸びる。描いた結果は使い回し、
+    書き換えるテストにはコピーを渡す（`plotted`）。
+    """
+    base = tmp_path_factory.mktemp("plot-template")
+    dataset = base / DATASET_NAME
+    dataset.write_bytes(_dataset_bytes())
+    graphs.plot(dataset, base)
+    return base
+
+
+@pytest.fixture
+def plotted(_plot_template: Path, tmp_path: Path) -> Workspace:
+    """描画済みのグラフ一式と、その元になった CSV のコピー。
+
+    テストが中身を壊すため、テンプレートそのものではなくコピーを渡す。
+    """
+    for source in _plot_template.iterdir():
+        (tmp_path / source.name).write_bytes(source.read_bytes())
+    return Workspace(tmp_path / DATASET_NAME, tmp_path)
 
 
 class TestYearTicks:
@@ -88,35 +133,30 @@ class TestFreshness:
     データセットのハッシュを PNG に埋め、それを照合する方式を採っている。
     """
 
-    def test_描いた直後は最新と判定される(self, tmp_path: Path, dataset_csv: Path) -> None:
-        graphs.plot(dataset_csv, tmp_path)
+    def test_描いた直後は最新と判定される(self, plotted: Workspace) -> None:
+        assert graphs.verify_freshness(plotted.dataset, plotted.output_dir) == []
 
-        assert graphs.verify_freshness(dataset_csv, tmp_path) == []
-
-    def test_データだけ変えると全枚数が古いと判定される(self, tmp_path: Path, dataset_csv: Path) -> None:
-        graphs.plot(dataset_csv, tmp_path)
+    def test_データだけ変えると全枚数が古いと判定される(self, plotted: Workspace) -> None:
         # 中身が 1 バイトでも変われば別のデータセットとして扱う。
-        dataset_csv.write_bytes(dataset_csv.read_bytes() + b"\n")
+        plotted.dataset.write_bytes(plotted.dataset.read_bytes() + b"\n")
 
-        assert graphs.verify_freshness(dataset_csv, tmp_path) == graphs.expected_outputs(tmp_path)
+        assert graphs.verify_freshness(plotted.dataset, plotted.output_dir) == plotted.outputs
 
-    def test_ファイルが無ければ古いと判定される(self, tmp_path: Path, dataset_csv: Path) -> None:
-        graphs.plot(dataset_csv, tmp_path)
-        missing = graphs.expected_outputs(tmp_path)[0]
+    def test_ファイルが無ければ古いと判定される(self, plotted: Workspace) -> None:
+        missing = plotted.outputs[0]
         missing.unlink()
 
         # 欠けた 1 枚だけを返すこと。残り 3 枚まで巻き込むと「何を描き直せばよいか」が伝わらない。
-        assert graphs.verify_freshness(dataset_csv, tmp_path) == [missing]
+        assert graphs.verify_freshness(plotted.dataset, plotted.output_dir) == [missing]
 
-    def test_印のないPNGは古いと判定される(self, tmp_path: Path, dataset_csv: Path) -> None:
+    def test_印のないPNGは古いと判定される(self, plotted: Workspace) -> None:
         # Issue #77 より前に描かれた PNG には印が無い。それを「最新」と誤判定しないこと。
-        graphs.plot(dataset_csv, tmp_path)
-        target = graphs.expected_outputs(tmp_path)[0]
+        target = plotted.outputs[0]
         with Image.open(target) as image:
             image.save(target, "PNG")  # メタデータを落として保存し直す
 
         assert graphs.read_source_digest(target) is None
-        assert graphs.verify_freshness(dataset_csv, tmp_path) == [target]
+        assert graphs.verify_freshness(plotted.dataset, plotted.output_dir) == [target]
 
     @pytest.mark.parametrize(
         ("label", "corrupt"),
@@ -133,16 +173,15 @@ class TestFreshness:
         ],
     )
     def test_PNGとして開けないファイルは古いと判定される(
-        self, tmp_path: Path, dataset_csv: Path, label: str, corrupt: Callable[[bytes], bytes]
+        self, plotted: Workspace, label: str, corrupt: Callable[[bytes], bytes]
     ) -> None:
         # 描画が中断すると 0 バイトや書きかけのファイルが残りうる。例外を投げて CI を止めるのではなく、
         # 「印が読めない＝古い」と答える（`make plot` をやり直せば直る状態のため）。
-        graphs.plot(dataset_csv, tmp_path)
-        target = graphs.expected_outputs(tmp_path)[0]
+        target = plotted.outputs[0]
         target.write_bytes(corrupt(target.read_bytes()))
 
         assert graphs.read_source_digest(target) is None, label
-        assert graphs.verify_freshness(dataset_csv, tmp_path) == [target], label
+        assert graphs.verify_freshness(plotted.dataset, plotted.output_dir) == [target], label
 
     def test_存在しないパスは古い判定ではなく例外になる(self, tmp_path: Path) -> None:
         # `FileNotFoundError` も `OSError` の派生なので、握り潰すとパスを取り違えた検証が
@@ -157,23 +196,22 @@ class TestFreshness:
         # `make plot` を一度も走らせていない状態。描かずに検証できることの裏返しでもある。
         assert graphs.verify_freshness(dataset_csv, tmp_path) == graphs.expected_outputs(tmp_path)
 
-    def test_データセットが無ければ例外になる(self, tmp_path: Path, dataset_csv: Path) -> None:
+    def test_データセットが無ければ例外になる(self, plotted: Workspace) -> None:
         # 照合相手が無いのに「最新」と答えてしまうと検証が素通りする。
         # `make verify-graphs` は generate に依存させてあるので、通常この経路には入らない。
-        graphs.plot(dataset_csv, tmp_path)
-        dataset_csv.unlink()
+        plotted.dataset.unlink()
 
         with pytest.raises(FileNotFoundError):
-            graphs.verify_freshness(dataset_csv, tmp_path)
+            graphs.verify_freshness(plotted.dataset, plotted.output_dir)
 
-    def test_4枚すべてに同じ印が入る(self, tmp_path: Path, dataset_csv: Path) -> None:
-        graphs.plot(dataset_csv, tmp_path)
-        digests = {graphs.read_source_digest(path) for path in graphs.expected_outputs(tmp_path)}
+    def test_4枚すべてに同じ印が入る(self, plotted: Workspace) -> None:
+        digests = {graphs.read_source_digest(path) for path in plotted.outputs}
 
-        assert digests == {graphs.dataset_digest(dataset_csv)}
+        assert digests == {graphs.dataset_digest(plotted.dataset)}
 
     def test_描いたパスは持つべきパスと一致する(self, tmp_path: Path, dataset_csv: Path) -> None:
         # `plot` の戻り値と `expected_outputs` がずれると、描いた枚数と検証する枚数が食い違う。
+        # **ここだけは実際に描く。**テンプレートのコピーで済ませると戻り値を確かめられない。
         assert graphs.plot(dataset_csv, tmp_path) == graphs.expected_outputs(tmp_path)
 
 
