@@ -8,6 +8,7 @@ from decimal import Decimal
 
 import pytest
 
+from japan_takehome.calculators.brackets import find_by_upper_bound
 from japan_takehome.calculators.income_tax import find_basic_deduction
 from japan_takehome.calculators.takehome import calculate_burden
 from japan_takehome.loaders.raw import SystemData
@@ -552,13 +553,21 @@ class TestHighIncomeBrackets:
     def test_最高税率の区分に届く(self, system_data: SystemData, year: int, income: int, expected_rate: str) -> None:
         system = system_data.for_year(year)
         row = calculate_burden(system, income)
-        brackets = sorted(system.income_tax_brackets, key=lambda b: (b.upper_bound is None, b.upper_bound or 0))
-        applied = next(
-            b for b in brackets if b.upper_bound is None or row.taxable_income_for_income_tax <= b.upper_bound
-        )
+        # 行選択は本番と同じ `find_by_upper_bound` を使う。テスト側に走査を書き写すと、
+        # 実装だけ直したときに静かにずれる（`calculators/brackets.py`）。
+        applied = find_by_upper_bound(system.income_tax_brackets, row.taxable_income_for_income_tax, "所得税の速算表")
 
         assert applied.rate == Decimal(expected_rate)
 
-    def test_収録範囲が1億円まで広がっている(self) -> None:
-        assert max(TARGET_INCOMES) == 100_000_000
-        assert 25_000_000 in TARGET_INCOMES  # 40% 区分と基礎控除満額が同居する唯一の帯
+    def test_収録帯だけで最高税率区分と基礎控除の消失に届く(self, system_data: SystemData) -> None:
+        # 年収帯を広げた目的そのもの。`TARGET_INCOMES` の値をそのまま assert しても
+        # 定数を書き換えれば一緒に通ってしまうため、計算結果の側から確かめる。
+        system = system_data.for_year(2026)
+        rows = [calculate_burden(system, income) for income in TARGET_INCOMES]
+        applied_rates = {
+            find_by_upper_bound(system.income_tax_brackets, row.taxable_income_for_income_tax, "所得税の速算表").rate
+            for row in rows
+        }
+
+        assert max(applied_rates) == Decimal("0.45"), "収録帯が最高税率の区分に届いていない"
+        assert any(row.basic_deduction_income_tax == 0 for row in rows), "基礎控除が消失する帯が収録されていない"

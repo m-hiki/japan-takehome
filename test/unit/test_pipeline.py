@@ -4,10 +4,11 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
+from pytest_mock import MockerFixture
 
 from japan_takehome import pipeline
 from japan_takehome.loaders.raw import SystemData
-from japan_takehome.models.conditions import TARGET_INCOMES
+from japan_takehome.models.conditions import TARGET_INCOMES, TARGET_YEARS
 
 
 class TestFormatYearRanges:
@@ -32,6 +33,34 @@ class TestFormatYearRanges:
 
         assert formatted == "1995-2006, 2008-2012, 2014-2019, 2021-2024"
         assert len(formatted) < len(", ".join(map(str, missing)))
+
+
+class TestResolveTargetYears:
+    """データセットに現れる年（`TARGET_YEARS` と制度データが揃っている年の積）。"""
+
+    def test_収録年を昇順で返す(self, system_data: SystemData) -> None:
+        years = pipeline.resolve_target_years(system_data)
+
+        assert years == sorted(years)
+        assert years == [year for year in TARGET_YEARS if year in system_data.available_years]
+
+    def test_TARGET_YEARSの外の年は数えない(self, system_data: SystemData, mocker: MockerFixture) -> None:
+        # 翌年度の制度データを先に入れると `available_years` だけが伸びる。そのまま数えると
+        # 「全 N 行」（verification.py）が実際の生成行数とずれるため、対象期間で切る。
+        mocker.patch.object(
+            SystemData,
+            "available_years",
+            new_callable=mocker.PropertyMock,
+            return_value=[*TARGET_YEARS, max(TARGET_YEARS) + 1],
+        )
+
+        assert pipeline.resolve_target_years(system_data) == list(TARGET_YEARS)
+
+    def test_制度データが未収録の年は数えない(self, system_data: SystemData, mocker: MockerFixture) -> None:
+        recorded = [year for year in TARGET_YEARS if year != max(TARGET_YEARS)]
+        mocker.patch.object(SystemData, "available_years", new_callable=mocker.PropertyMock, return_value=recorded)
+
+        assert pipeline.resolve_target_years(system_data) == recorded
 
 
 class TestGenerate:
