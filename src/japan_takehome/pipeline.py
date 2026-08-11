@@ -18,6 +18,15 @@ from japan_takehome.models.result import BurdenRow
 COLUMNS: tuple[str, ...] = tuple(BurdenRow.model_fields)
 """CSV / parquet の列順。`BurdenRow` の定義順をそのまま使う。"""
 
+NULLABLE_INT_COLUMNS: tuple[str, ...] = tuple(
+    name for name, field in BurdenRow.model_fields.items() if field.annotation == int | None
+)
+"""値を持たない年がある整数列（住民税の内訳など）。
+
+`None` が混ざると pandas が float64 に落とし、CSV へ `3120.0`、parquet へ double と書いてしまう。
+他の金額列と揃えるため nullable な `Int64` へ寄せる（欠測は CSV で空欄になる）。
+"""
+
 
 def format_year_ranges(years: Sequence[int]) -> str:
     """連続する年をまとめて `1995-2006, 2008-2012, 2024` の形に畳む。
@@ -75,6 +84,7 @@ def build_rows(system_data: SystemData, conditions: Conditions = DEFAULT_CONDITI
 def to_dataframe(rows: list[BurdenRow]) -> pd.DataFrame:
     """`BurdenRow` の並びをデータフレームへ変換する（列順は `COLUMNS` に固定）。"""
     frame = pd.DataFrame([row.model_dump() for row in rows], columns=list(COLUMNS))
+    frame = frame.astype({name: "Int64" for name in NULLABLE_INT_COLUMNS})
     return frame.sort_values(["year", "annual_income"], ignore_index=True)
 
 

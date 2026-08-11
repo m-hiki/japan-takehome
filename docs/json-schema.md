@@ -86,13 +86,19 @@
 | `salary_deduction` | `[{upper_bound, rate, addition}]` | 給与所得控除の速算表 |
 | `basic_deduction` | `[{upper_bound, income_tax, resident_tax}]` | **合計所得金額**で引く |
 | `income_tax_brackets` | `[{upper_bound, rate, deduction}]` | 所得税の速算表 |
-| `resident_tax_brackets` | `[{upper_bound, rate, deduction}]` | 住民税所得割の速算表 |
+| `resident_tax_brackets` | `[{upper_bound, rate, deduction, prefectural_rate, municipal_rate}]` | 住民税所得割の速算表。内訳の 2 つは下記 |
 | `resident_tax_per_capita` | int | 均等割の年額 |
+| `resident_tax_per_capita_breakdown` | `{prefectural, municipal, forest_environment}` | 均等割の内訳。**全年そろっている**。合計は `resident_tax_per_capita` |
 | `resident_tax_exemption` | 級地（`"1"`〜`"3"`）→ `{per_capita_limit, income_levy_limit}` | 均等割は級地で変わり、所得割は変わらない |
 | `resident_tax_adjustments` | `[{deduction_type, difference}]` | 調整控除の基礎。**空配列なら調整控除なし** |
 
 速算表の配列は `upper_bound` の昇順で、**上限なし（`null`）の行が最後**に来る。
 引くときは「`upper_bound` 以下の最初の行」。
+
+`resident_tax_brackets` の `prefectural_rate` / `municipal_rate`（道府県民税 / 市町村民税ぶんの税率）は
+**税源移譲以後（データ上の 2006 年〜）だけ**値を持ち、それ以前は `null`。キーは全年に置いてあるので、
+`null` と「キーの読み落とし」は区別できる。`rate` 自体には全年出典があり、割れないのは内訳だけ
+（[`docs/assumptions.md`](./assumptions.md) の «住民税の内訳は税率比で按分する»）。
 
 ### 年によって無いキー
 

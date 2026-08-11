@@ -102,11 +102,25 @@ def _year_entry(system_data: SystemData, year: int) -> dict[str, Any]:
             {"upper_bound": b.upper_bound, "rate": _rate(b.rate), "deduction": b.deduction}
             for b in sorted(system_data.income_tax_brackets[year], key=_by_upper_bound)
         ],
+        # 内訳（`prefectural_rate` / `municipal_rate`）は税源移譲以後の年にしか無い。
+        # **キーは常に置き、値を null にする**（無い年を「読み落とした」と区別できるように）。
         "resident_tax_brackets": [
-            {"upper_bound": b.upper_bound, "rate": _rate(b.rate), "deduction": b.deduction}
+            {
+                "upper_bound": b.upper_bound,
+                "rate": _rate(b.rate),
+                "deduction": b.deduction,
+                "prefectural_rate": None if b.prefectural_rate is None else _rate(b.prefectural_rate),
+                "municipal_rate": None if b.municipal_rate is None else _rate(b.municipal_rate),
+            }
             for b in sorted(system_data.resident_tax_brackets[year], key=_by_upper_bound)
         ],
         "resident_tax_per_capita": system_data.resident_tax_per_capita[year].per_capita,
+        # 均等割の内訳は全年そろっている。森林環境税は**国税**なので分けて持つ。
+        "resident_tax_per_capita_breakdown": {
+            "prefectural": system_data.resident_tax_per_capita[year].prefectural,
+            "municipal": system_data.resident_tax_per_capita[year].municipal,
+            "forest_environment": system_data.resident_tax_per_capita[year].forest_environment,
+        },
         # 級地区分（1〜3）→ 限度額。均等割は級地で変わり、所得割は変わらない。
         "resident_tax_exemption": {
             str(grade): {
@@ -248,6 +262,12 @@ def _meta(system_data: SystemData, version: str) -> dict[str, Any]:
             "resident_tax_year": (
                 "年 N の値は「年 N の所得に課される住民税」で、制度としては年度 N+1 のもの。"
                 "実際に給与から引かれるのは前年の所得に対する額なので、UI で表示するときは注意"
+            ),
+            # `unverified` には載せない。印は行単位なので、出典のある `rate` まで未確定に見えてしまう。
+            "resident_tax_breakdown": (
+                "住民税所得割の内訳（prefectural_rate / municipal_rate）は税源移譲以後の年だけ。"
+                "それ以前は一次資料に到達できておらず null（rate 自体には出典がある）。"
+                "均等割の内訳は全年そろっている"
             ),
             "rates_are_strings": "率は文字列。十進として読むこと（double にすると 1 円ずれる年がある）",
             "absent_tables": "制度が存在しない年はキー自体が無い（null は置かない）",

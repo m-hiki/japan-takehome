@@ -178,8 +178,17 @@
 
 ### `resident_tax_brackets.csv`
 
-`income_tax_brackets.csv` と同じ列（`year` / `upper_bound` / `rate` / `deduction`）。
+`income_tax_brackets.csv` と同じ列（`year` / `upper_bound` / `rate` / `deduction`）に内訳の 2 列を足す。
 2007 年の税源移譲より前は 3 段階の累進、以後は一律 10% の 1 行だけ。
+
+| 列 | 型 | 必須 | 説明 |
+|---|---|---|---|
+| `prefectural_rate` | Decimal | | 道府県民税ぶんの税率（東京都特別区では都民税 4%） |
+| `municipal_rate` | Decimal | | 市町村民税ぶんの税率（東京都特別区では特別区民税 6%） |
+
+**内訳は税源移譲以後（データ上の 2006 年〜）だけ。**それ以前の 3 段階を道府県民税と市町村民税へ
+どう割るかは一次資料に到達できていないため空にしてある。合計が `rate` と一致することと、
+**片方だけ持たない**ことをモデルが検証する。
 
 ### `resident_tax_per_capita.csv`
 
@@ -187,6 +196,11 @@
 |---|---|---|---|
 | `year` | int | ✅ | 対象年 |
 | `per_capita` | int | ✅ | 均等割の年額（復興財源・森林環境税の上乗せを含む） |
+| `prefectural` | int | ✅ | 道府県民税ぶん（東京都特別区では都民税） |
+| `municipal` | int | ✅ | 市町村民税ぶん（東京都特別区では特別区民税） |
+| `forest_environment` | int | ✅ | 森林環境税（**国税**。2024 年度分から 1,000 円） |
+
+内訳の合計が `per_capita` と一致することをモデルが検証する。**ここが崩れると既存の値が動く。**
 
 ### `resident_tax_exemption.csv`
 
