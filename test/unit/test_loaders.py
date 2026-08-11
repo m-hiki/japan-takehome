@@ -15,7 +15,7 @@ from japan_takehome.calculators.income_tax import (
 from japan_takehome.calculators.resident_tax import calculate_income_levy
 from japan_takehome.loaders.raw import SystemData, load_system_data
 from japan_takehome.models.conditions import DEFAULT_CONDITIONS, TARGET_YEARS
-from japan_takehome.models.system import TaxReduction
+from japan_takehome.models.system import ResidentTaxBracket, ResidentTaxPerCapita, TaxReduction
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -411,6 +411,69 @@ class TestResidentTax:
 
     def test_均等割は4000円か5000円しかない(self, system_data: SystemData) -> None:
         assert {p.per_capita for p in system_data.resident_tax_per_capita.values()} == {4_000, 5_000}
+
+    def test_均等割の内訳は復興財源で各500円上乗せされ森林環境税へ入れ替わる(self, system_data: SystemData) -> None:
+        # 上乗せの 1,000 円が «復興財源（地方税）» から «森林環境税（国税）» に替わる。
+        # 合計 5,000 円は動かないので、内訳を見ないと入れ替わりに気づけない（#68 の主目的）。
+        def parts(year: int) -> tuple[int, int, int]:
+            row = system_data.resident_tax_per_capita[year]
+            return (row.prefectural, row.municipal, row.forest_environment)
+
+        assert parts(2012) == (1_000, 3_000, 0)  # 上乗せ前
+        assert parts(2013) == (1_500, 3_500, 0)  # 復興財源を各 500 円
+        assert parts(2022) == (1_500, 3_500, 0)  # 復興財源の最終年度（令和5年度分）
+        assert parts(2023) == (1_000, 3_000, 1_000)  # 令和6年度分から森林環境税へ
+        assert parts(2026) == (1_000, 3_000, 1_000)
+
+    def test_均等割の内訳は全年で合計が均等割と一致する(self, system_data: SystemData) -> None:
+        mismatched = {
+            year: (row.prefectural, row.municipal, row.forest_environment, row.per_capita)
+            for year, row in system_data.resident_tax_per_capita.items()
+            if row.prefectural + row.municipal + row.forest_environment != row.per_capita
+        }
+
+        assert not mismatched, f"均等割の内訳の合計が食い違う年がある: {mismatched}"
+
+    def test_所得割の内訳は税源移譲後の年だけ持つ(self, system_data: SystemData) -> None:
+        # 1995〜2005 の 3 段階を道府県民税と市町村民税へどう割るかは一次資料に到達できていない。
+        # 仮説値を入れず空のままにする（#68 の «決めどころ 1»）。
+        for year in range(1995, 2006):
+            for bracket in system_data.resident_tax_brackets[year]:
+                assert (bracket.prefectural_rate, bracket.municipal_rate) == (None, None), f"{year} 年に仮説値がある"
+        for year in (y for y in RECORDED_YEARS if y >= 2006):
+            rates = {(b.prefectural_rate, b.municipal_rate) for b in system_data.resident_tax_brackets[year]}
+            assert rates == {(Decimal("0.04"), Decimal("0.06"))}, f"{year} 年の内訳が都民税 4% ＋ 特別区民税 6% でない"
+
+    def test_均等割の内訳の合計が食い違えば受け付けない(self) -> None:
+        # ここが崩れると住民税の合計そのものが動く。行を読んだ時点で落とす。
+        with pytest.raises(ValueError, match="均等割の内訳の合計"):
+            ResidentTaxPerCapita(
+                year=2025, per_capita=5_000, prefectural=1_000, municipal=3_000, forest_environment=0, source="テスト用"
+            )
+
+    def test_所得割の内訳の合計が税率と違えば受け付けない(self) -> None:
+        with pytest.raises(ValueError, match="所得割の内訳の合計"):
+            ResidentTaxBracket(
+                year=2025,
+                upper_bound=None,
+                rate=Decimal("0.10"),
+                deduction=0,
+                prefectural_rate=Decimal("0.04"),
+                municipal_rate=Decimal("0.05"),
+                source="テスト用",
+            )
+
+    def test_所得割の内訳は片方だけでは受け付けない(self) -> None:
+        # 片方だけ埋まっていると按分が黙って偏る（合計との一致も検査できない）。
+        with pytest.raises(ValueError, match="揃えて持つ"):
+            ResidentTaxBracket(
+                year=2025,
+                upper_bound=None,
+                rate=Decimal("0.10"),
+                deduction=0,
+                prefectural_rate=Decimal("0.04"),
+                source="テスト用",
+            )
 
 
 class TestRemunerationGrades:

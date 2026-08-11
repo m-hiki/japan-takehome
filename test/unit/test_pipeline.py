@@ -130,6 +130,19 @@ class TestGenerate:
         assert written
         assert all(value.isdigit() for value in written), sorted({v for v in written if not v.isdigit()})
 
+    def test_内訳の列はparquetにも整数型で入る(self, raw_dir: Path, tmp_path: Path) -> None:
+        # CSV は文字列なので目視で気づけるが、parquet は型そのものが契約になる。
+        # 他の金額列は int64 なので、内訳だけ double で入ると読む側で型が揃わない。
+        pipeline.generate(raw_dir, tmp_path)
+        loaded = pd.read_parquet(tmp_path / "burden_table.parquet")
+
+        wrong = {
+            column: str(loaded[column].dtype)
+            for column in RESIDENT_TAX_BREAKDOWN_COLUMNS
+            if not pd.api.types.is_integer_dtype(loaded[column])
+        }
+        assert not wrong, f"内訳の列が整数型で入っていない: {wrong}"
+
     def test_同じ生データからは同じ結果になる(self, raw_dir: Path, tmp_path: Path) -> None:
         first = pipeline.generate(raw_dir, tmp_path / "a")
         second = pipeline.generate(raw_dir, tmp_path / "b")

@@ -2,11 +2,14 @@
 
 from decimal import Decimal
 
+import pytest
+
 from japan_takehome.calculators.resident_tax import (
     calculate_adjustment_deduction,
     calculate_breakdown,
     calculate_income_levy,
     calculate_resident_tax,
+    find_breakdown_rates,
     is_exempt,
     split_income_levy,
 )
@@ -93,6 +96,11 @@ class TestIncomeLevy:
         assert calculate_income_levy(old, 2_000_000) == 100_000
         assert calculate_income_levy(old, 7_000_000) == 600_000  # 区分の境目で連続する
         assert calculate_income_levy(old, 10_000_000) == 990_000
+
+    def test_速算表が空ならエラーになる(self) -> None:
+        # 0 円を返すと «その年は所得割がない» と区別できず、読み落としが静かに通る。
+        with pytest.raises(ValueError, match="速算表が空"):
+            calculate_income_levy([], 2_408_000)
 
 
 class TestAdjustmentDeduction:
@@ -283,3 +291,60 @@ class TestBreakdown:
 
         assert breakdown is not None
         assert sum(breakdown) == calculate_resident_tax(*args) == 5_000
+
+    def test_税率が0でも按分で額を落とさない(self) -> None:
+        # 0 で割れないので按分できない。合計の一致だけは必ず保ち、残りを市町村民税へ寄せる
+        # （黙って 0, 0 にすると内訳の合計が住民税と食い違う）。
+        bracket = ResidentTaxBracket(
+            year=2025,
+            upper_bound=None,
+            rate=Decimal("0"),
+            deduction=0,
+            prefectural_rate=Decimal("0"),
+            municipal_rate=Decimal("0"),
+            source=SOURCE,
+        )
+
+        assert split_income_levy([bracket], 100) == (0, 100)
+
+
+class TestFindBreakdownRates:
+    """按分の基準になる税率の取り出し。**前提が崩れたら黙って通さず落とす。**"""
+
+    def test_税源移譲後は都民税4パーセントと特別区民税6パーセント(self) -> None:
+        assert find_breakdown_rates(_brackets()) == (Decimal("0.04"), Decimal("0.06"))
+
+    def test_内訳を持たない年はNoneを返す(self) -> None:
+        assert find_breakdown_rates(_brackets(split=False)) is None
+
+    def test_速算表が空ならエラーになる(self) -> None:
+        # 空を None（内訳なし）として扱うと、速算表の読み落としが «一次資料が無い年» に化ける。
+        with pytest.raises(ValueError, match="速算表が空"):
+            find_breakdown_rates([])
+
+    def test_段階ごとに内訳が違えばエラーになる(self) -> None:
+        # 按分は「年に 1 つの税率比」を前提にしている。段階ごとに違う内訳を持つ年が来たら
+        # どの段階の比で割るかを決め直す必要があるので、黙ってどれかを選ばせない。
+        brackets = [
+            ResidentTaxBracket(
+                year=2005,
+                upper_bound=2_000_000,
+                rate=Decimal("0.05"),
+                deduction=0,
+                prefectural_rate=Decimal("0.02"),
+                municipal_rate=Decimal("0.03"),
+                source=SOURCE,
+            ),
+            ResidentTaxBracket(
+                year=2005,
+                upper_bound=None,
+                rate=Decimal("0.13"),
+                deduction=310_000,
+                prefectural_rate=Decimal("0.02"),
+                municipal_rate=Decimal("0.11"),
+                source=SOURCE,
+            ),
+        ]
+
+        with pytest.raises(ValueError, match="按分の基準"):
+            find_breakdown_rates(brackets)
