@@ -1,6 +1,6 @@
 {
   "meta": {
-    "version": "2026.8.5",
+    "version": "2026.8.6",
     "repository": "https://github.com/m-hiki/japan-takehome",
     "spec": "docs/reimplementation.md",
     "coverage": {
