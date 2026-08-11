@@ -5,7 +5,7 @@
 """
 
 from decimal import Decimal
-from typing import Literal
+from typing import Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -249,17 +249,55 @@ class IncomeTaxBracket(YearRecord):
 
 
 class ResidentTaxBracket(YearRecord):
-    """住民税所得割の速算表 1 行（2007 年の税源移譲前は累進、以後は一律 10%）。"""
+    """住民税所得割の速算表 1 行（2007 年の税源移譲前は累進、以後は一律 10%）。
+
+    **内訳は税源移譲以後（データ上の 2006 年〜）だけ持つ。**それ以前の 3 段階を道府県民税と
+    市町村民税へどう割るかは一次資料に到達できていないため空にしてある。
+    `source` に印は付けない（印は行単位なので、出典のある `rate` まで未確定に見えてしまう）。
+    """
 
     upper_bound: int | None = Field(default=None, description="課税所得金額の上限（None は上限なし）")
     rate: Decimal = Field(ge=0)
     deduction: int = Field(ge=0, description="速算表の控除額")
+    prefectural_rate: Decimal | None = Field(default=None, ge=0, description="道府県民税ぶんの税率")
+    municipal_rate: Decimal | None = Field(default=None, ge=0, description="市町村民税ぶんの税率")
+
+    @model_validator(mode="after")
+    def _breakdown_matches_rate(self) -> "ResidentTaxBracket":
+        """内訳を持つなら合計が `rate` と一致すること。
+
+        **片方だけ持つことは許さない。**按分の計算が黙って偏る。
+        """
+        parts = (self.prefectural_rate, self.municipal_rate)
+        if all(part is None for part in parts):
+            return self
+        if any(part is None for part in parts):
+            raise ValueError(f"{self.year} 年: 所得割の内訳は道府県民税と市町村民税を揃えて持つ")
+        total = cast(Decimal, self.prefectural_rate) + cast(Decimal, self.municipal_rate)
+        if total != self.rate:
+            raise ValueError(f"{self.year} 年: 所得割の内訳の合計 {total} が税率 {self.rate} と一致しない")
+        return self
 
 
 class ResidentTaxPerCapita(YearRecord):
-    """住民税の均等割（東京都特別区）。"""
+    """住民税の均等割（東京都特別区）。
+
+    **森林環境税は国税**で、住民税ではない。均等割と併せて徴収されているだけなので、
+    内訳では区別する（`docs/assumptions.md` の «森林環境税は住民税に含めて扱う»）。
+    """
 
     per_capita: int = Field(ge=0, description="均等割の年額（森林環境税・復興財源の上乗せを含む）")
+    prefectural: int = Field(ge=0, description="道府県民税ぶんの均等割（復興財源の上乗せを含む）")
+    municipal: int = Field(ge=0, description="市町村民税ぶんの均等割（復興財源の上乗せを含む）")
+    forest_environment: int = Field(ge=0, description="森林環境税（国税。2024 年度分から 1,000 円）")
+
+    @model_validator(mode="after")
+    def _breakdown_matches_total(self) -> "ResidentTaxPerCapita":
+        """内訳の合計が `per_capita` と一致すること。**ここが崩れると既存の値が動く。**"""
+        total = self.prefectural + self.municipal + self.forest_environment
+        if total != self.per_capita:
+            raise ValueError(f"{self.year} 年: 均等割の内訳の合計 {total} が {self.per_capita} と一致しない")
+        return self
 
 
 class ResidentTaxExemption(YearRecord):

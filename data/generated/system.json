@@ -2632,20 +2632,31 @@
         {
           "upper_bound": 2000000,
           "rate": "0.05",
-          "deduction": 0
+          "deduction": 0,
+          "prefectural_rate": null,
+          "municipal_rate": null
         },
         {
           "upper_bound": 7000000,
           "rate": "0.10",
-          "deduction": 100000
+          "deduction": 100000,
+          "prefectural_rate": null,
+          "municipal_rate": null
         },
         {
           "upper_bound": null,
           "rate": "0.15",
-          "deduction": 450000
+          "deduction": 450000,
+          "prefectural_rate": null,
+          "municipal_rate": null
         }
       ],
       "resident_tax_per_capita": 4000,
+      "resident_tax_per_capita_breakdown": {
+        "prefectural": 1000,
+        "municipal": 3000,
+        "forest_environment": 0
+      },
       "resident_tax_exemption": {
         "1": {
           "per_capita_limit": 350000,
@@ -2779,20 +2790,31 @@
         {
           "upper_bound": 2000000,
           "rate": "0.05",
-          "deduction": 0
+          "deduction": 0,
+          "prefectural_rate": null,
+          "municipal_rate": null
         },
         {
           "upper_bound": 7000000,
           "rate": "0.10",
-          "deduction": 100000
+          "deduction": 100000,
+          "prefectural_rate": null,
+          "municipal_rate": null
         },
         {
           "upper_bound": null,
           "rate": "0.15",
-          "deduction": 450000
+          "deduction": 450000,
+          "prefectural_rate": null,
+          "municipal_rate": null
         }
       ],
       "resident_tax_per_capita": 4000,
+      "resident_tax_per_capita_breakdown": {
+        "prefectural": 1000,
+        "municipal": 3000,
+        "forest_environment": 0
+      },
       "resident_tax_exemption": {
         "1": {
           "per_capita_limit": 350000,
@@ -2920,20 +2942,31 @@
         {
           "upper_bound": 2000000,
           "rate": "0.05",
-          "deduction": 0
+          "deduction": 0,
+          "prefectural_rate": null,
+          "municipal_rate": null
         },
         {
           "upper_bound": 7000000,
           "rate": "0.10",
-          "deduction": 100000
+          "deduction": 100000,
+          "prefectural_rate": null,
+          "municipal_rate": null
         },
         {
           "upper_bound": null,
           "rate": "0.15",
-          "deduction": 450000
+          "deduction": 450000,
+          "prefectural_rate": null,
+          "municipal_rate": null
         }
       ],
       "resident_tax_per_capita": 4000,
+      "resident_tax_per_capita_breakdown": {
+        "prefectural": 1000,
+        "municipal": 3000,
+        "forest_environment": 0
+      },
       "resident_tax_exemption": {
         "1": {
           "per_capita_limit": 350000,
@@ -3061,20 +3094,31 @@
         {
           "upper_bound": 2000000,
           "rate": "0.05",
-          "deduction": 0
+          "deduction": 0,
+          "prefectural_rate": null,
+          "municipal_rate": null
         },
         {
           "upper_bound": 7000000,
           "rate": "0.10",
-          "deduction": 100000
+          "deduction": 100000,
+          "prefectural_rate": null,
+          "municipal_rate": null
         },
         {
           "upper_bound": null,
           "rate": "0.13",
-          "deduction": 310000
+          "deduction": 310000,
+          "prefectural_rate": null,
+          "municipal_rate": null
         }
       ],
       "resident_tax_per_capita": 4000,
+      "resident_tax_per_capita_breakdown": {
+        "prefectural": 1000,
+        "municipal": 3000,
+        "forest_environment": 0
+      },
       "resident_tax_exemption": {
         "1": {
           "per_capita_limit": 350000,
@@ -3203,20 +3247,31 @@
         {
           "upper_bound": 2000000,
           "rate": "0.05",
-          "deduction": 0
+          "deduction": 0,
+          "prefectural_rate": null,
+          "municipal_rate": null
         },
         {
           "upper_bound": 7000000,
           "rate": "0.10",
-          "deduction": 100000
+          "deduction": 100000,
+          "prefectural_rate": null,
+          "municipal_rate": null
         },
         {
           "upper_bound": null,
           "rate": "0.13",
-          "deduction": 310000
+          "deduction": 310000,
+          "prefectural_rate": null,
+          "municipal_rate": null
         }
       ],
       "resident_tax_per_capita": 4000,
+      "resident_tax_per_capita_breakdown": {
+        "prefectural": 1000,
+        "municipal": 3000,
+        "forest_environment": 0
+      },
       "resident_tax_exemption": {
         "1": {
           "per_capita_limit": 350000,
@@ -3345,20 +3400,31 @@
         {
           "upper_bound": 2000000,
           "rate": "0.05",
-          "deduction": 0
+          "deduction": 0,
+          "prefectural_rate": null,
+          "municipal_rate": null
         },
         {
           "upper_bound": 7000000,
           "rate": "0.10",
-          "deduction": 100000
+          "deduction": 100000,
+          "prefectural_rate": null,
+          "municipal_rate": null
         },
         {
           "upper_bound": null,
           "rate": "0.13",
-          "deduction": 310000
+          "deduction": 310000,
+          "prefectural_rate": null,
+          "municipal_rate": null
         }
       ],
       "resident_tax_per_capita": 4000,
+      "resident_tax_per_capita_breakdown": {
+        "prefectural": 1000,
+        "municipal": 3000,
+        "forest_environment": 0
+      },
       "resident_tax_exemption": {
         "1": {
           "per_capita_limit": 350000,
@@ -3491,20 +3557,31 @@
         {
           "upper_bound": 2000000,
           "rate": "0.05",
-          "deduction": 0
+          "deduction": 0,
+          "prefectural_rate": null,
+          "municipal_rate": null
         },
         {
           "upper_bound": 7000000,
           "rate": "0.10",
-          "deduction": 100000
+          "deduction": 100000,
+          "prefectural_rate": null,
+          "municipal_rate": null
         },
         {
           "upper_bound": null,
           "rate": "0.13",
-          "deduction": 310000
+          "deduction": 310000,
+          "prefectural_rate": null,
+          "municipal_rate": null
         }
       ],
       "resident_tax_per_capita": 4000,
+      "resident_tax_per_capita_breakdown": {
+        "prefectural": 1000,
+        "municipal": 3000,
+        "forest_environment": 0
+      },
       "resident_tax_exemption": {
         "1": {
           "per_capita_limit": 350000,
@@ -3637,20 +3714,31 @@
         {
           "upper_bound": 2000000,
           "rate": "0.05",
-          "deduction": 0
+          "deduction": 0,
+          "prefectural_rate": null,
+          "municipal_rate": null
         },
         {
           "upper_bound": 7000000,
           "rate": "0.10",
-          "deduction": 100000
+          "deduction": 100000,
+          "prefectural_rate": null,
+          "municipal_rate": null
         },
         {
           "upper_bound": null,
           "rate": "0.13",
-          "deduction": 310000
+          "deduction": 310000,
+          "prefectural_rate": null,
+          "municipal_rate": null
         }
       ],
       "resident_tax_per_capita": 4000,
+      "resident_tax_per_capita_breakdown": {
+        "prefectural": 1000,
+        "municipal": 3000,
+        "forest_environment": 0
+      },
       "resident_tax_exemption": {
         "1": {
           "per_capita_limit": 350000,
@@ -3783,20 +3871,31 @@
         {
           "upper_bound": 2000000,
           "rate": "0.05",
-          "deduction": 0
+          "deduction": 0,
+          "prefectural_rate": null,
+          "municipal_rate": null
         },
         {
           "upper_bound": 7000000,
           "rate": "0.10",
-          "deduction": 100000
+          "deduction": 100000,
+          "prefectural_rate": null,
+          "municipal_rate": null
         },
         {
           "upper_bound": null,
           "rate": "0.13",
-          "deduction": 310000
+          "deduction": 310000,
+          "prefectural_rate": null,
+          "municipal_rate": null
         }
       ],
       "resident_tax_per_capita": 4000,
+      "resident_tax_per_capita_breakdown": {
+        "prefectural": 1000,
+        "municipal": 3000,
+        "forest_environment": 0
+      },
       "resident_tax_exemption": {
         "1": {
           "per_capita_limit": 350000,
@@ -3929,20 +4028,31 @@
         {
           "upper_bound": 2000000,
           "rate": "0.05",
-          "deduction": 0
+          "deduction": 0,
+          "prefectural_rate": null,
+          "municipal_rate": null
         },
         {
           "upper_bound": 7000000,
           "rate": "0.10",
-          "deduction": 100000
+          "deduction": 100000,
+          "prefectural_rate": null,
+          "municipal_rate": null
         },
         {
           "upper_bound": null,
           "rate": "0.13",
-          "deduction": 310000
+          "deduction": 310000,
+          "prefectural_rate": null,
+          "municipal_rate": null
         }
       ],
       "resident_tax_per_capita": 4000,
+      "resident_tax_per_capita_breakdown": {
+        "prefectural": 1000,
+        "municipal": 3000,
+        "forest_environment": 0
+      },
       "resident_tax_exemption": {
         "1": {
           "per_capita_limit": 350000,
@@ -4075,20 +4185,31 @@
         {
           "upper_bound": 2000000,
           "rate": "0.05",
-          "deduction": 0
+          "deduction": 0,
+          "prefectural_rate": null,
+          "municipal_rate": null
         },
         {
           "upper_bound": 7000000,
           "rate": "0.10",
-          "deduction": 100000
+          "deduction": 100000,
+          "prefectural_rate": null,
+          "municipal_rate": null
         },
         {
           "upper_bound": null,
           "rate": "0.13",
-          "deduction": 310000
+          "deduction": 310000,
+          "prefectural_rate": null,
+          "municipal_rate": null
         }
       ],
       "resident_tax_per_capita": 4000,
+      "resident_tax_per_capita_breakdown": {
+        "prefectural": 1000,
+        "municipal": 3000,
+        "forest_environment": 0
+      },
       "resident_tax_exemption": {
         "1": {
           "per_capita_limit": 350000,
@@ -4221,10 +4342,17 @@
         {
           "upper_bound": null,
           "rate": "0.10",
-          "deduction": 0
+          "deduction": 0,
+          "prefectural_rate": "0.04",
+          "municipal_rate": "0.06"
         }
       ],
       "resident_tax_per_capita": 4000,
+      "resident_tax_per_capita_breakdown": {
+        "prefectural": 1000,
+        "municipal": 3000,
+        "forest_environment": 0
+      },
       "resident_tax_exemption": {
         "1": {
           "per_capita_limit": 350000,
@@ -4366,10 +4494,17 @@
         {
           "upper_bound": null,
           "rate": "0.10",
-          "deduction": 0
+          "deduction": 0,
+          "prefectural_rate": "0.04",
+          "municipal_rate": "0.06"
         }
       ],
       "resident_tax_per_capita": 4000,
+      "resident_tax_per_capita_breakdown": {
+        "prefectural": 1000,
+        "municipal": 3000,
+        "forest_environment": 0
+      },
       "resident_tax_exemption": {
         "1": {
           "per_capita_limit": 350000,
@@ -4505,10 +4640,17 @@
         {
           "upper_bound": null,
           "rate": "0.10",
-          "deduction": 0
+          "deduction": 0,
+          "prefectural_rate": "0.04",
+          "municipal_rate": "0.06"
         }
       ],
       "resident_tax_per_capita": 4000,
+      "resident_tax_per_capita_breakdown": {
+        "prefectural": 1000,
+        "municipal": 3000,
+        "forest_environment": 0
+      },
       "resident_tax_exemption": {
         "1": {
           "per_capita_limit": 350000,
@@ -4644,10 +4786,17 @@
         {
           "upper_bound": null,
           "rate": "0.10",
-          "deduction": 0
+          "deduction": 0,
+          "prefectural_rate": "0.04",
+          "municipal_rate": "0.06"
         }
       ],
       "resident_tax_per_capita": 4000,
+      "resident_tax_per_capita_breakdown": {
+        "prefectural": 1000,
+        "municipal": 3000,
+        "forest_environment": 0
+      },
       "resident_tax_exemption": {
         "1": {
           "per_capita_limit": 350000,
@@ -4967,10 +5116,17 @@
         {
           "upper_bound": null,
           "rate": "0.10",
-          "deduction": 0
+          "deduction": 0,
+          "prefectural_rate": "0.04",
+          "municipal_rate": "0.06"
         }
       ],
       "resident_tax_per_capita": 4000,
+      "resident_tax_per_capita_breakdown": {
+        "prefectural": 1000,
+        "municipal": 3000,
+        "forest_environment": 0
+      },
       "resident_tax_exemption": {
         "1": {
           "per_capita_limit": 350000,
@@ -5290,10 +5446,17 @@
         {
           "upper_bound": null,
           "rate": "0.10",
-          "deduction": 0
+          "deduction": 0,
+          "prefectural_rate": "0.04",
+          "municipal_rate": "0.06"
         }
       ],
       "resident_tax_per_capita": 4000,
+      "resident_tax_per_capita_breakdown": {
+        "prefectural": 1000,
+        "municipal": 3000,
+        "forest_environment": 0
+      },
       "resident_tax_exemption": {
         "1": {
           "per_capita_limit": 350000,
@@ -5613,10 +5776,17 @@
         {
           "upper_bound": null,
           "rate": "0.10",
-          "deduction": 0
+          "deduction": 0,
+          "prefectural_rate": "0.04",
+          "municipal_rate": "0.06"
         }
       ],
       "resident_tax_per_capita": 4000,
+      "resident_tax_per_capita_breakdown": {
+        "prefectural": 1000,
+        "municipal": 3000,
+        "forest_environment": 0
+      },
       "resident_tax_exemption": {
         "1": {
           "per_capita_limit": 350000,
@@ -5941,10 +6111,17 @@
         {
           "upper_bound": null,
           "rate": "0.10",
-          "deduction": 0
+          "deduction": 0,
+          "prefectural_rate": "0.04",
+          "municipal_rate": "0.06"
         }
       ],
       "resident_tax_per_capita": 5000,
+      "resident_tax_per_capita_breakdown": {
+        "prefectural": 1500,
+        "municipal": 3500,
+        "forest_environment": 0
+      },
       "resident_tax_exemption": {
         "1": {
           "per_capita_limit": 350000,
@@ -6275,10 +6452,17 @@
         {
           "upper_bound": null,
           "rate": "0.10",
-          "deduction": 0
+          "deduction": 0,
+          "prefectural_rate": "0.04",
+          "municipal_rate": "0.06"
         }
       ],
       "resident_tax_per_capita": 5000,
+      "resident_tax_per_capita_breakdown": {
+        "prefectural": 1500,
+        "municipal": 3500,
+        "forest_environment": 0
+      },
       "resident_tax_exemption": {
         "1": {
           "per_capita_limit": 350000,
@@ -6614,10 +6798,17 @@
         {
           "upper_bound": null,
           "rate": "0.10",
-          "deduction": 0
+          "deduction": 0,
+          "prefectural_rate": "0.04",
+          "municipal_rate": "0.06"
         }
       ],
       "resident_tax_per_capita": 5000,
+      "resident_tax_per_capita_breakdown": {
+        "prefectural": 1500,
+        "municipal": 3500,
+        "forest_environment": 0
+      },
       "resident_tax_exemption": {
         "1": {
           "per_capita_limit": 350000,
@@ -6953,10 +7144,17 @@
         {
           "upper_bound": null,
           "rate": "0.10",
-          "deduction": 0
+          "deduction": 0,
+          "prefectural_rate": "0.04",
+          "municipal_rate": "0.06"
         }
       ],
       "resident_tax_per_capita": 5000,
+      "resident_tax_per_capita_breakdown": {
+        "prefectural": 1500,
+        "municipal": 3500,
+        "forest_environment": 0
+      },
       "resident_tax_exemption": {
         "1": {
           "per_capita_limit": 350000,
@@ -7287,10 +7485,17 @@
         {
           "upper_bound": null,
           "rate": "0.10",
-          "deduction": 0
+          "deduction": 0,
+          "prefectural_rate": "0.04",
+          "municipal_rate": "0.06"
         }
       ],
       "resident_tax_per_capita": 5000,
+      "resident_tax_per_capita_breakdown": {
+        "prefectural": 1500,
+        "municipal": 3500,
+        "forest_environment": 0
+      },
       "resident_tax_exemption": {
         "1": {
           "per_capita_limit": 350000,
@@ -7621,10 +7826,17 @@
         {
           "upper_bound": null,
           "rate": "0.10",
-          "deduction": 0
+          "deduction": 0,
+          "prefectural_rate": "0.04",
+          "municipal_rate": "0.06"
         }
       ],
       "resident_tax_per_capita": 5000,
+      "resident_tax_per_capita_breakdown": {
+        "prefectural": 1500,
+        "municipal": 3500,
+        "forest_environment": 0
+      },
       "resident_tax_exemption": {
         "1": {
           "per_capita_limit": 350000,
@@ -7955,10 +8167,17 @@
         {
           "upper_bound": null,
           "rate": "0.10",
-          "deduction": 0
+          "deduction": 0,
+          "prefectural_rate": "0.04",
+          "municipal_rate": "0.06"
         }
       ],
       "resident_tax_per_capita": 5000,
+      "resident_tax_per_capita_breakdown": {
+        "prefectural": 1500,
+        "municipal": 3500,
+        "forest_environment": 0
+      },
       "resident_tax_exemption": {
         "1": {
           "per_capita_limit": 350000,
@@ -8304,10 +8523,17 @@
         {
           "upper_bound": null,
           "rate": "0.10",
-          "deduction": 0
+          "deduction": 0,
+          "prefectural_rate": "0.04",
+          "municipal_rate": "0.06"
         }
       ],
       "resident_tax_per_capita": 5000,
+      "resident_tax_per_capita_breakdown": {
+        "prefectural": 1500,
+        "municipal": 3500,
+        "forest_environment": 0
+      },
       "resident_tax_exemption": {
         "1": {
           "per_capita_limit": 450000,
@@ -8653,10 +8879,17 @@
         {
           "upper_bound": null,
           "rate": "0.10",
-          "deduction": 0
+          "deduction": 0,
+          "prefectural_rate": "0.04",
+          "municipal_rate": "0.06"
         }
       ],
       "resident_tax_per_capita": 5000,
+      "resident_tax_per_capita_breakdown": {
+        "prefectural": 1500,
+        "municipal": 3500,
+        "forest_environment": 0
+      },
       "resident_tax_exemption": {
         "1": {
           "per_capita_limit": 450000,
@@ -9002,10 +9235,17 @@
         {
           "upper_bound": null,
           "rate": "0.10",
-          "deduction": 0
+          "deduction": 0,
+          "prefectural_rate": "0.04",
+          "municipal_rate": "0.06"
         }
       ],
       "resident_tax_per_capita": 5000,
+      "resident_tax_per_capita_breakdown": {
+        "prefectural": 1500,
+        "municipal": 3500,
+        "forest_environment": 0
+      },
       "resident_tax_exemption": {
         "1": {
           "per_capita_limit": 450000,
@@ -9351,10 +9591,17 @@
         {
           "upper_bound": null,
           "rate": "0.10",
-          "deduction": 0
+          "deduction": 0,
+          "prefectural_rate": "0.04",
+          "municipal_rate": "0.06"
         }
       ],
       "resident_tax_per_capita": 5000,
+      "resident_tax_per_capita_breakdown": {
+        "prefectural": 1000,
+        "municipal": 3000,
+        "forest_environment": 1000
+      },
       "resident_tax_exemption": {
         "1": {
           "per_capita_limit": 450000,
@@ -9706,10 +9953,17 @@
         {
           "upper_bound": null,
           "rate": "0.10",
-          "deduction": 0
+          "deduction": 0,
+          "prefectural_rate": "0.04",
+          "municipal_rate": "0.06"
         }
       ],
       "resident_tax_per_capita": 5000,
+      "resident_tax_per_capita_breakdown": {
+        "prefectural": 1000,
+        "municipal": 3000,
+        "forest_environment": 1000
+      },
       "resident_tax_exemption": {
         "1": {
           "per_capita_limit": 450000,
@@ -10081,10 +10335,17 @@
         {
           "upper_bound": null,
           "rate": "0.10",
-          "deduction": 0
+          "deduction": 0,
+          "prefectural_rate": "0.04",
+          "municipal_rate": "0.06"
         }
       ],
       "resident_tax_per_capita": 5000,
+      "resident_tax_per_capita_breakdown": {
+        "prefectural": 1000,
+        "municipal": 3000,
+        "forest_environment": 1000
+      },
       "resident_tax_exemption": {
         "1": {
           "per_capita_limit": 450000,
@@ -10455,10 +10716,17 @@
         {
           "upper_bound": null,
           "rate": "0.10",
-          "deduction": 0
+          "deduction": 0,
+          "prefectural_rate": "0.04",
+          "municipal_rate": "0.06"
         }
       ],
       "resident_tax_per_capita": 5000,
+      "resident_tax_per_capita_breakdown": {
+        "prefectural": 1000,
+        "municipal": 3000,
+        "forest_environment": 1000
+      },
       "resident_tax_exemption": {
         "1": {
           "per_capita_limit": 450000,

@@ -4,6 +4,7 @@ from decimal import Decimal
 
 from japan_takehome.calculators.resident_tax import (
     calculate_adjustment_deduction,
+    calculate_breakdown,
     calculate_income_levy,
     calculate_resident_tax,
     is_exempt,
@@ -18,13 +19,39 @@ from japan_takehome.models.system import (
 SOURCE = "テスト用"
 
 
-def _brackets() -> list[ResidentTaxBracket]:
-    """税源移譲後（一律 10%）。"""
-    return [ResidentTaxBracket(year=2025, upper_bound=None, rate=Decimal("0.10"), deduction=0, source=SOURCE)]
+def _brackets(*, split: bool = True) -> list[ResidentTaxBracket]:
+    """税源移譲後（一律 10% = 都民税 4% + 特別区民税 6%）。
+
+    `split=False` で内訳を持たない年（1995〜2005）を模す。
+    """
+    return [
+        ResidentTaxBracket(
+            year=2025,
+            upper_bound=None,
+            rate=Decimal("0.10"),
+            deduction=0,
+            prefectural_rate=Decimal("0.04") if split else None,
+            municipal_rate=Decimal("0.06") if split else None,
+            source=SOURCE,
+        )
+    ]
 
 
 def _per_capita(amount: int = 5_000) -> ResidentTaxPerCapita:
-    return ResidentTaxPerCapita(year=2025, per_capita=amount, source=SOURCE)
+    """均等割。既定は令和 6 年度分（都民税 1,000 + 特別区民税 3,000 + 森林環境税 1,000）。
+
+    内訳の合計は必ず `amount` に一致させる（モデルのバリデータが要求する）。
+    """
+    prefectural = min(1_000, amount)
+    forest = min(1_000, amount - prefectural) if amount >= 5_000 else 0
+    return ResidentTaxPerCapita(
+        year=2025,
+        per_capita=amount,
+        prefectural=prefectural,
+        municipal=amount - prefectural - forest,
+        forest_environment=forest,
+        source=SOURCE,
+    )
 
 
 def _exemption(limit: int = 450_000, area_grade: int = 1, income_levy_limit: int | None = None) -> ResidentTaxExemption:
@@ -174,3 +201,60 @@ class TestAreaGrade:
         }
 
         assert len(set(results.values())) == 1, results
+
+
+class TestBreakdown:
+    """住民税の内訳（#68）。**合計が `calculate_resident_tax` と一致することが要。**"""
+
+    def test_内訳の合計が住民税と一致する(self) -> None:
+        args = (_brackets(), _per_capita(5_000), _adjustments(50_000), _exemption(), 3_560_000, 2_408_000)
+
+        breakdown = calculate_breakdown(*args)
+
+        assert breakdown is not None
+        assert sum(breakdown) == calculate_resident_tax(*args)
+
+    def test_均等割の内訳がそのまま乗る(self) -> None:
+        # 所得割 0（課税所得 0）なので、内訳は均等割そのもの。森林環境税は国税として分かれる。
+        breakdown = calculate_breakdown(_brackets(), _per_capita(5_000), _adjustments(), _exemption(), 550_000, 0)
+
+        assert breakdown == (1_000, 3_000, 1_000)
+
+    def test_所得割は税率比で按分される(self) -> None:
+        # 課税所得 200 万円・調整控除なし → 所得割 20 万円。4% : 6% なので 8 万円 : 12 万円。
+        breakdown = calculate_breakdown(_brackets(), _per_capita(0), _adjustments(), _exemption(), 3_000_000, 2_000_000)
+
+        assert breakdown == (80_000, 120_000, 0)
+
+    def test_按分の端数は市町村民税に寄る(self) -> None:
+        # 所得割 100 円 → 都民税 40 円・特別区民税 60 円。割り切れない額でも合計を必ず保つ。
+        # 課税所得 1,001 円 → 100.1 円 → 100 円未満切捨てで 100 円。
+        breakdown = calculate_breakdown(_brackets(), _per_capita(0), _adjustments(), _exemption(), 3_000_000, 1_001)
+
+        assert breakdown is not None
+        assert sum(breakdown) == 100
+        assert breakdown.prefectural == 40
+
+    def test_内訳を持たない年はNoneを返す(self) -> None:
+        # 1995〜2005 は所得割を道府県民税と市町村民税へ割る一次資料が無い。
+        # 均等割だけ出すと 3 つの合計が住民税と一致せず、読む側が混乱する。
+        breakdown = calculate_breakdown(
+            _brackets(split=False), _per_capita(4_000), _adjustments(), _exemption(), 3_560_000, 2_408_000
+        )
+
+        assert breakdown is None
+
+    def test_全額非課税なら内訳もすべて0(self) -> None:
+        breakdown = calculate_breakdown(_brackets(), _per_capita(5_000), _adjustments(), _exemption(), 450_000, 0)
+
+        assert breakdown == (0, 0, 0)
+
+    def test_均等割のみ課税の帯でも合計が一致する(self) -> None:
+        # 2 級地。所得割は非課税だが均等割は課される（#48）。
+        exemption = _exemption(limit=315_000, area_grade=2, income_levy_limit=350_000)
+        args = (_brackets(), _per_capita(5_000), _adjustments(50_000), exemption, 350_000, 100_000)
+
+        breakdown = calculate_breakdown(*args)
+
+        assert breakdown is not None
+        assert sum(breakdown) == calculate_resident_tax(*args) == 5_000

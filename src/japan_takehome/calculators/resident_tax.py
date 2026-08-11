@@ -13,6 +13,7 @@
 
 from collections.abc import Sequence
 from decimal import Decimal
+from typing import NamedTuple
 
 from japan_takehome.calculators import reduction as reduction_module
 from japan_takehome.calculators.brackets import find_by_upper_bound
@@ -36,6 +37,21 @@ ADJUSTMENT_RATE = Decimal("0.05")
 
 ADJUSTMENT_MINIMUM = 2_500
 """合計課税所得金額が 200 万円を超える場合の調整控除の最低額。"""
+
+
+class ResidentTaxBreakdown(NamedTuple):
+    """住民税の内訳。**3 つの合計が `resident_tax` と一致する。**
+
+    `forest_environment` は**国税**で住民税ではない。均等割と併せて徴収されているだけなので
+    分けて出す（`docs/assumptions.md` の «森林環境税は住民税に含めて扱う»）。
+    """
+
+    prefectural: int
+    """道府県民税（所得割 + 均等割）。東京都特別区では都民税。"""
+    municipal: int
+    """市町村民税（所得割 + 均等割）。東京都特別区では特別区民税。"""
+    forest_environment: int
+    """森林環境税（国税）。2024 年度分から 1,000 円。"""
 
 
 def calculate_income_levy(brackets: Sequence[ResidentTaxBracket], taxable_income: int) -> int:
@@ -106,8 +122,85 @@ def calculate_resident_tax(
     if is_income_levy_exempt(exemption, total_income):
         # 均等割の限度額は超えたが所得割の限度額は超えていない帯（2・3 級地のみ）。
         return per_capita.per_capita
+    return calculate_final_income_levy(brackets, adjustments, taxable_income, reduction) + per_capita.per_capita
+
+
+def calculate_final_income_levy(
+    brackets: Sequence[ResidentTaxBracket],
+    adjustments: Sequence[ResidentTaxAdjustment],
+    taxable_income: int,
+    reduction: TaxReduction | None = None,
+) -> int:
+    """調整控除・減税措置・100 円未満切捨てまで済ませた所得割。
+
+    非課税の判定は含まない（呼び出し側が済ませていること）。
+    """
     levy = calculate_income_levy(brackets, taxable_income)
     levy = max(levy - calculate_adjustment_deduction(adjustments, taxable_income), 0)
     # 減税措置は所得割からのみ控除する（均等割は対象外）。
     levy = reduction_module.apply(levy, reduction)
-    return floor_to(levy, RESIDENT_TAX_UNIT) + per_capita.per_capita
+    return floor_to(levy, RESIDENT_TAX_UNIT)
+
+
+def split_income_levy(brackets: Sequence[ResidentTaxBracket], levy: int) -> tuple[int, int] | None:
+    """所得割を（道府県民税, 市町村民税）に割る。内訳を持たない年は `None`。
+
+    **税率比で按分する。実務どおりには計算しない。**実務では道府県民税と市町村民税を
+    それぞれ計算し、**それぞれ 100 円未満を切り捨てる**。分けて計算すると切捨てが 2 回になり、
+    合計が最大 100 円変わってしまう。既存の `resident_tax` を 1 円も動かさないため、
+    合計は据え置いて内訳だけを按分で出す（`docs/assumptions.md`）。
+
+    端数は市町村民税に寄せる。**合計の一致を必ず保つ**のが第一で、どちらに寄せるかは
+    税率の大きい側（税源移譲後は 6% : 4%）にしておく。
+    """
+    if not brackets:
+        raise ValueError("住民税の速算表が空である")
+    # 税率は年内で一定ではない（税源移譲前は 3 段階）が、内訳を持つのは一律 10% の年だけ。
+    # 段階ごとに違う内訳を持つようになったら、按分の基準を選び直す必要がある。
+    rates = {(bracket.prefectural_rate, bracket.municipal_rate) for bracket in brackets}
+    if len(rates) > 1:
+        raise ValueError("所得割の内訳が段階ごとに違う。按分の基準を決め直すこと")
+    prefectural_rate, municipal_rate = rates.pop()
+    if prefectural_rate is None or municipal_rate is None:
+        return None
+    total_rate = prefectural_rate + municipal_rate
+    if total_rate == 0:
+        return 0, 0
+    prefectural = yen_floor(Decimal(levy) * prefectural_rate / total_rate)
+    return prefectural, levy - prefectural
+
+
+def calculate_breakdown(
+    brackets: Sequence[ResidentTaxBracket],
+    per_capita: ResidentTaxPerCapita,
+    adjustments: Sequence[ResidentTaxAdjustment],
+    exemption: ResidentTaxExemption,
+    total_income: int,
+    taxable_income: int,
+    reduction: TaxReduction | None = None,
+) -> ResidentTaxBreakdown | None:
+    """住民税の内訳。所得割の内訳を持たない年（1995〜2005）は `None`。
+
+    引数は [calculate_resident_tax] と同じ。**合計は必ず [calculate_resident_tax] と一致する。**
+    非課税の判定も同じ 3 段階を通る。
+
+    均等割の内訳は全年そろっているが、所得割を割れない年は**内訳を出さない**。
+    均等割だけ出すと 3 つの合計が `resident_tax` と一致せず、読む側が混乱する。
+    """
+    if is_exempt(exemption, total_income):
+        return ResidentTaxBreakdown(0, 0, 0)
+    # 均等割の限度額は超えたが所得割の限度額は超えていない帯（2・3 級地のみ）は所得割が 0。
+    levy = (
+        0
+        if is_income_levy_exempt(exemption, total_income)
+        else calculate_final_income_levy(brackets, adjustments, taxable_income, reduction)
+    )
+    split = split_income_levy(brackets, levy)
+    if split is None:
+        return None
+    levy_prefectural, levy_municipal = split
+    return ResidentTaxBreakdown(
+        prefectural=levy_prefectural + per_capita.prefectural,
+        municipal=levy_municipal + per_capita.municipal,
+        forest_environment=per_capita.forest_environment,
+    )

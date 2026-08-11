@@ -14,6 +14,7 @@ from japan_takehome.calculators.income_tax import (
     calculate_taxable_income,
     find_basic_deduction,
 )
+from japan_takehome.calculators.resident_tax import calculate_breakdown as calculate_resident_tax_breakdown
 from japan_takehome.calculators.resident_tax import calculate_resident_tax
 from japan_takehome.calculators.social_insurance import (
     MONTHS_PER_YEAR,
@@ -168,6 +169,17 @@ def calculate_burden(
         reduction=system.resident_tax_reduction,
     )
 
+    # 内訳は表示のためだけに出す。**合計は上の `resident_tax` のまま**で、ここでは足さない。
+    resident_breakdown = calculate_resident_tax_breakdown(
+        system.resident_tax_brackets,
+        system.resident_tax_per_capita,
+        system.resident_tax_adjustments,
+        system.resident_tax_exemption,
+        total_income,
+        taxable_for_resident_tax,
+        reduction=system.resident_tax_reduction,
+    )
+
     tax_total = income_tax + resident_tax
     total_burden = social_insurance_total + tax_total
     take_home = annual_income - total_burden
@@ -183,6 +195,9 @@ def calculate_burden(
         child_care_support=support,
         income_tax=income_tax,
         resident_tax=resident_tax,
+        resident_tax_prefectural=None if resident_breakdown is None else resident_breakdown.prefectural,
+        resident_tax_municipal=None if resident_breakdown is None else resident_breakdown.municipal,
+        resident_tax_forest_environment=(None if resident_breakdown is None else resident_breakdown.forest_environment),
         social_insurance_total=social_insurance_total,
         tax_total=tax_total,
         total_burden=total_burden,

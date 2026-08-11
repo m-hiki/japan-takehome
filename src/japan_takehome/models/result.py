@@ -27,6 +27,15 @@ class BurdenRow(BaseModel):
     child_care_support: int = Field(default=0, description="子ども・子育て支援金（被保険者負担・年額。2026 年〜）")
     income_tax: int = Field(description="所得税（復興特別所得税を含む・年額）")
     resident_tax: int = Field(description="住民税（所得割 + 均等割・年額）")
+    resident_tax_prefectural: int | None = Field(
+        default=None, description="うち道府県民税（東京都特別区では都民税）。内訳を持たない年は None"
+    )
+    resident_tax_municipal: int | None = Field(
+        default=None, description="うち市町村民税（東京都特別区では特別区民税）。内訳を持たない年は None"
+    )
+    resident_tax_forest_environment: int | None = Field(
+        default=None, description="うち森林環境税（**国税**。2024 年度分から 1,000 円）。内訳を持たない年は None"
+    )
     social_insurance_total: int = Field(description="社会保険合計")
     tax_total: int = Field(description="税金合計")
     total_burden: int = Field(description="総負担額")

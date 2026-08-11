@@ -25,6 +25,9 @@ CSV / parquet の列順もそこでのフィールド定義順に一致する。
 | `child_care_support` | 子ども・子育て支援金（被保険者負担） | 健康保険の標準報酬月額 × 支援金率 ÷ 2（2026 年〜） |
 | `income_tax` | 所得税 | 復興特別所得税を含む年額 |
 | `resident_tax` | 住民税 | 所得割 + 均等割の年額 |
+| `resident_tax_prefectural` | うち道府県民税 | 東京都特別区では都民税。**内訳を持たない年（1995〜2005）は空** |
+| `resident_tax_municipal` | うち市町村民税 | 東京都特別区では特別区民税。同上 |
+| `resident_tax_forest_environment` | うち森林環境税 | **国税**。2024 年度分から 1,000 円。同上 |
 | `social_insurance_total` | 社会保険合計 | 健康保険 + 厚生年金 + 雇用保険 + 介護保険 + 子ども・子育て支援金 |
 | `tax_total` | 税金合計 | 所得税 + 住民税 |
 | `total_burden` | 総負担額 | 社会保険合計 + 税金合計 |

@@ -105,7 +105,10 @@ def _year_system(exported: dict[str, Any], year: int, prefecture: str, area_grad
             ResidentTaxBracket(year=year, source=SOURCE, **b) for b in entry["resident_tax_brackets"]
         ),
         resident_tax_per_capita=ResidentTaxPerCapita(
-            year=year, source=SOURCE, per_capita=entry["resident_tax_per_capita"]
+            year=year,
+            source=SOURCE,
+            per_capita=entry["resident_tax_per_capita"],
+            **entry["resident_tax_per_capita_breakdown"],
         ),
         resident_tax_exemption=ResidentTaxExemption(
             year=year,
