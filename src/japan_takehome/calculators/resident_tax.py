@@ -117,12 +117,32 @@ def calculate_resident_tax(
     3 に入っても**所得割が 0 で均等割だけ残る**ことがある（所得控除で課税所得が 0 になる場合）。
     1 級地ではこちらが「均等割のみ課税」の帯で、給与収入 110 万円前後から始まる（令和 8 年度分）。
     """
+    return sum(
+        _levy_and_per_capita(brackets, per_capita, adjustments, exemption, total_income, taxable_income, reduction)
+    )
+
+
+def _levy_and_per_capita(
+    brackets: Sequence[ResidentTaxBracket],
+    per_capita: ResidentTaxPerCapita,
+    adjustments: Sequence[ResidentTaxAdjustment],
+    exemption: ResidentTaxExemption,
+    total_income: int,
+    taxable_income: int,
+    reduction: TaxReduction | None = None,
+) -> tuple[int, int]:
+    """（所得割, 均等割）。**非課税の 3 段階判定はここだけに置く。**
+
+    合計（[calculate_resident_tax]）と内訳（[calculate_breakdown]）が別々に判定を持つと、
+    片方だけ直す事故が起きる。**実際に起きた**（内訳の側だけ非課税の早期 return が先にあり、
+    内訳を持たない年の非課税行に 0 が出ていた）。
+    """
     if is_exempt(exemption, total_income):
-        return 0
+        return 0, 0
     if is_income_levy_exempt(exemption, total_income):
         # 均等割の限度額は超えたが所得割の限度額は超えていない帯（2・3 級地のみ）。
-        return per_capita.per_capita
-    return calculate_final_income_levy(brackets, adjustments, taxable_income, reduction) + per_capita.per_capita
+        return 0, per_capita.per_capita
+    return calculate_final_income_levy(brackets, adjustments, taxable_income, reduction), per_capita.per_capita
 
 
 def calculate_final_income_levy(
@@ -195,8 +215,8 @@ def calculate_breakdown(
 ) -> ResidentTaxBreakdown | None:
     """住民税の内訳。所得割の内訳を持たない年（1995〜2005）は `None`。
 
-    引数は [calculate_resident_tax] と同じ。**合計は必ず [calculate_resident_tax] と一致する。**
-    非課税の判定も同じ 3 段階を通る。
+    引数は [calculate_resident_tax] と同じ。**合計は必ず [calculate_resident_tax] と一致する**
+    （非課税の判定を [_levy_and_per_capita] で共有しているため、片方だけずれることがない）。
 
     均等割の内訳は全年そろっているが、所得割を割れない年は**内訳を出さない**。
     均等割だけ出すと 3 つの合計が `resident_tax` と一致せず、読む側が混乱する。
@@ -205,20 +225,17 @@ def calculate_breakdown(
         # 内訳を持たない年（1995〜2005）は**年ごと丸ごと空にする**。非課税の帯だけ 0 を返すと、
         # 同じ年の中で「空」と「0」が混ざり、0 が «内訳が 0 円» なのか «未収録» なのか読めない。
         return None
-    if is_exempt(exemption, total_income):
-        return ResidentTaxBreakdown(0, 0, 0)
-    # 均等割の限度額は超えたが所得割の限度額は超えていない帯（2・3 級地のみ）は所得割が 0。
-    levy = (
-        0
-        if is_income_levy_exempt(exemption, total_income)
-        else calculate_final_income_levy(brackets, adjustments, taxable_income, reduction)
+    levy, per_capita_amount = _levy_and_per_capita(
+        brackets, per_capita, adjustments, exemption, total_income, taxable_income, reduction
     )
     split = split_income_levy(brackets, levy)
-    if split is None:
+    if split is None:  # 上で内訳の有無を確かめてあるので到達しない（mypy の絞り込み用）。
         return None
     levy_prefectural, levy_municipal = split
+    # 全額非課税なら均等割も課されない。内訳もそこに合わせて落とす。
+    charged = per_capita_amount > 0
     return ResidentTaxBreakdown(
-        prefectural=levy_prefectural + per_capita.prefectural,
-        municipal=levy_municipal + per_capita.municipal,
-        forest_environment=per_capita.forest_environment,
+        prefectural=levy_prefectural + (per_capita.prefectural if charged else 0),
+        municipal=levy_municipal + (per_capita.municipal if charged else 0),
+        forest_environment=per_capita.forest_environment if charged else 0,
     )
