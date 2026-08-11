@@ -49,6 +49,7 @@
     "notes": {
       "reference_date": "各年の 4 月 1 日時点で適用される制度",
       "resident_tax_year": "年 N の値は「年 N の所得に課される住民税」で、制度としては年度 N+1 のもの。実際に給与から引かれるのは前年の所得に対する額なので、UI で表示するときは注意",
+      "resident_tax_breakdown": "住民税所得割の内訳（prefectural_rate / municipal_rate）は税源移譲以後の年だけ。それ以前は一次資料に到達できておらず null（rate 自体には出典がある）。均等割の内訳は全年そろっている",
       "rates_are_strings": "率は文字列。十進として読むこと（double にすると 1 円ずれる年がある）",
       "absent_tables": "制度が存在しない年はキー自体が無い（null は置かない）",
       "grades_are_shared": "等級表は valid_from をキーに 1 度だけ持つ。各年の health_grades / pension_grades が参照キー",

@@ -1,5 +1,6 @@
 """データセット生成のユニットテスト。"""
 
+import csv
 from pathlib import Path
 
 import pandas as pd
@@ -9,6 +10,13 @@ from pytest_mock import MockerFixture
 from japan_takehome import pipeline
 from japan_takehome.loaders.raw import SystemData
 from japan_takehome.models.conditions import TARGET_INCOMES, TARGET_YEARS
+
+RESIDENT_TAX_BREAKDOWN_COLUMNS = (
+    "resident_tax_prefectural",
+    "resident_tax_municipal",
+    "resident_tax_forest_environment",
+)
+"""住民税の内訳の 3 列（#68）。合計が `resident_tax` に一致する。"""
 
 
 class TestFormatYearRanges:
@@ -82,6 +90,45 @@ class TestGenerate:
 
         assert (tmp_path / "burden_table.csv").is_file()
         assert (tmp_path / "burden_table.parquet").is_file()
+
+    def test_住民税の内訳の合計が全行で住民税と一致する(self, raw_dir: Path, tmp_path: Path) -> None:
+        """#68 の最重要の受入条件。**内訳を足しても既存の `resident_tax` に戻ること。**
+
+        非課税・均等割のみ・所得割ありの 3 つの帯が全年ぶん混ざった実データで見る。
+        `calculate_resident_tax` と `calculate_breakdown` は非課税の判定を別々に持っているので、
+        片方だけ直したときにここで気付ける。
+        """
+        frame = pipeline.generate(raw_dir, tmp_path)
+        breakdown = frame[list(RESIDENT_TAX_BREAKDOWN_COLUMNS)]
+        recorded = frame[breakdown.notna().all(axis=1)]
+
+        assert not recorded.empty
+        assert (recorded[list(RESIDENT_TAX_BREAKDOWN_COLUMNS)].sum(axis=1) == recorded["resident_tax"]).all()
+
+    def test_内訳を持たない年は3列とも空になる(self, raw_dir: Path, tmp_path: Path) -> None:
+        # 1995〜2005 は所得割の内訳の一次資料が無い。非課税で合計 0 になる帯も含め、
+        # **年ごと丸ごと空**にする（同じ年に空と 0 が混ざると 0 の意味が読めない）。
+        frame = pipeline.generate(raw_dir, tmp_path)
+        breakdown = frame[list(RESIDENT_TAX_BREAKDOWN_COLUMNS)]
+
+        empty_years = sorted(frame.loc[breakdown.isna().any(axis=1), "year"].unique())
+        assert empty_years == list(range(1995, 2006))
+        assert breakdown.isna().all(axis=1).equals(breakdown.isna().any(axis=1))
+
+    def test_内訳の列は整数として書き出される(self, raw_dir: Path, tmp_path: Path) -> None:
+        # None が混ざると pandas が float64 に落とし、CSV へ `3120.0` と書いてしまう。
+        # 他の金額列と揃えて、値のある行は整数・無い行は空欄で出す。
+        pipeline.generate(raw_dir, tmp_path)
+        with (tmp_path / "burden_table.csv").open(encoding="utf-8") as handle:
+            written = [
+                row[column]
+                for row in csv.DictReader(handle)
+                for column in RESIDENT_TAX_BREAKDOWN_COLUMNS
+                if row[column]
+            ]
+
+        assert written
+        assert all(value.isdigit() for value in written), sorted({v for v in written if not v.isdigit()})
 
     def test_同じ生データからは同じ結果になる(self, raw_dir: Path, tmp_path: Path) -> None:
         first = pipeline.generate(raw_dir, tmp_path / "a")

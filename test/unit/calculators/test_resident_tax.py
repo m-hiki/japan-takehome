@@ -8,6 +8,7 @@ from japan_takehome.calculators.resident_tax import (
     calculate_income_levy,
     calculate_resident_tax,
     is_exempt,
+    split_income_levy,
 )
 from japan_takehome.models.system import (
     ResidentTaxAdjustment,
@@ -226,8 +227,8 @@ class TestBreakdown:
 
         assert breakdown == (80_000, 120_000, 0)
 
-    def test_按分の端数は市町村民税に寄る(self) -> None:
-        # 所得割 100 円 → 都民税 40 円・特別区民税 60 円。割り切れない額でも合計を必ず保つ。
+    def test_所得割が最小単位でも合計が一致する(self) -> None:
+        # 所得割 100 円 → 都民税 40 円・特別区民税 60 円。
         # 課税所得 1,001 円 → 100.1 円 → 100 円未満切捨てで 100 円。
         breakdown = calculate_breakdown(_brackets(), _per_capita(0), _adjustments(), _exemption(), 3_000_000, 1_001)
 
@@ -235,11 +236,35 @@ class TestBreakdown:
         assert sum(breakdown) == 100
         assert breakdown.prefectural == 40
 
+    def test_按分の端数は市町村民税に寄る(self) -> None:
+        # 4% : 6% では所得割が必ず 100 円単位なので端数が出ない。端数の出る比率で寄せ先を確かめる。
+        # 100 円を 3% : 4% で割ると 42.857… 円。切り捨てて道府県民税 42 円、残り 58 円が市町村民税。
+        bracket = ResidentTaxBracket(
+            year=2025,
+            upper_bound=None,
+            rate=Decimal("0.07"),
+            deduction=0,
+            prefectural_rate=Decimal("0.03"),
+            municipal_rate=Decimal("0.04"),
+            source=SOURCE,
+        )
+
+        assert split_income_levy([bracket], 100) == (42, 58)
+
     def test_内訳を持たない年はNoneを返す(self) -> None:
         # 1995〜2005 は所得割を道府県民税と市町村民税へ割る一次資料が無い。
         # 均等割だけ出すと 3 つの合計が住民税と一致せず、読む側が混乱する。
         breakdown = calculate_breakdown(
             _brackets(split=False), _per_capita(4_000), _adjustments(), _exemption(), 3_560_000, 2_408_000
+        )
+
+        assert breakdown is None
+
+    def test_内訳を持たない年は非課税の帯でもNoneを返す(self) -> None:
+        # 非課税なら合計 0 なので «0, 0, 0» でも辻褄は合うが、同じ年に空と 0 が混ざると
+        # 0 が «内訳が 0 円» なのか «未収録» なのか読めなくなる。年ごと丸ごと空にする。
+        breakdown = calculate_breakdown(
+            _brackets(split=False), _per_capita(4_000), _adjustments(), _exemption(), 450_000, 0
         )
 
         assert breakdown is None

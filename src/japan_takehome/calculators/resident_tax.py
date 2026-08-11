@@ -142,16 +142,11 @@ def calculate_final_income_levy(
     return floor_to(levy, RESIDENT_TAX_UNIT)
 
 
-def split_income_levy(brackets: Sequence[ResidentTaxBracket], levy: int) -> tuple[int, int] | None:
-    """所得割を（道府県民税, 市町村民税）に割る。内訳を持たない年は `None`。
+def find_breakdown_rates(brackets: Sequence[ResidentTaxBracket]) -> tuple[Decimal, Decimal] | None:
+    """所得割の内訳の税率（道府県民税, 市町村民税）。内訳を持たない年（1995〜2005）は `None`。
 
-    **税率比で按分する。実務どおりには計算しない。**実務では道府県民税と市町村民税を
-    それぞれ計算し、**それぞれ 100 円未満を切り捨てる**。分けて計算すると切捨てが 2 回になり、
-    合計が最大 100 円変わってしまう。既存の `resident_tax` を 1 円も動かさないため、
-    合計は据え置いて内訳だけを按分で出す（`docs/assumptions.md`）。
-
-    端数は市町村民税に寄せる。**合計の一致を必ず保つ**のが第一で、どちらに寄せるかは
-    税率の大きい側（税源移譲後は 6% : 4%）にしておく。
+    **所得の多寡には依らず、年（＝速算表）だけで決まる。**非課税の帯でも同じ答えを返すので、
+    「内訳を出す年か」の判定にそのまま使える。
     """
     if not brackets:
         raise ValueError("住民税の速算表が空である")
@@ -163,9 +158,28 @@ def split_income_levy(brackets: Sequence[ResidentTaxBracket], levy: int) -> tupl
     prefectural_rate, municipal_rate = rates.pop()
     if prefectural_rate is None or municipal_rate is None:
         return None
+    return prefectural_rate, municipal_rate
+
+
+def split_income_levy(brackets: Sequence[ResidentTaxBracket], levy: int) -> tuple[int, int] | None:
+    """所得割を（道府県民税, 市町村民税）に割る。内訳を持たない年は `None`。
+
+    **税率比で按分する。実務どおりには計算しない。**実務では道府県民税と市町村民税を
+    それぞれ計算し、**それぞれ 100 円未満を切り捨てる**。分けて計算すると切捨てが 2 回になり、
+    合計が最大 100 円変わってしまう。既存の `resident_tax` を 1 円も動かさないため、
+    合計は据え置いて内訳だけを按分で出す（`docs/assumptions.md`）。
+
+    端数は市町村民税に寄せる。**合計の一致を必ず保つ**のが第一で、どちらに寄せるかは
+    税率の大きい側（税源移譲後は 6% : 4%）にしておく。
+    """
+    rates = find_breakdown_rates(brackets)
+    if rates is None:
+        return None
+    prefectural_rate, municipal_rate = rates
     total_rate = prefectural_rate + municipal_rate
     if total_rate == 0:
-        return 0, 0
+        # 税率が 0 なら所得割も 0 だが、按分できない額を落とさないよう残りは市町村民税へ寄せる。
+        return 0, levy
     prefectural = yen_floor(Decimal(levy) * prefectural_rate / total_rate)
     return prefectural, levy - prefectural
 
@@ -187,6 +201,10 @@ def calculate_breakdown(
     均等割の内訳は全年そろっているが、所得割を割れない年は**内訳を出さない**。
     均等割だけ出すと 3 つの合計が `resident_tax` と一致せず、読む側が混乱する。
     """
+    if find_breakdown_rates(brackets) is None:
+        # 内訳を持たない年（1995〜2005）は**年ごと丸ごと空にする**。非課税の帯だけ 0 を返すと、
+        # 同じ年の中で「空」と「0」が混ざり、0 が «内訳が 0 円» なのか «未収録» なのか読めない。
+        return None
     if is_exempt(exemption, total_income):
         return ResidentTaxBreakdown(0, 0, 0)
     # 均等割の限度額は超えたが所得割の限度額は超えていない帯（2・3 級地のみ）は所得割が 0。

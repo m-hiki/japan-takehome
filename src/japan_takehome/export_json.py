@@ -263,6 +263,12 @@ def _meta(system_data: SystemData, version: str) -> dict[str, Any]:
                 "年 N の値は「年 N の所得に課される住民税」で、制度としては年度 N+1 のもの。"
                 "実際に給与から引かれるのは前年の所得に対する額なので、UI で表示するときは注意"
             ),
+            # `unverified` には載せない。印は行単位なので、出典のある `rate` まで未確定に見えてしまう。
+            "resident_tax_breakdown": (
+                "住民税所得割の内訳（prefectural_rate / municipal_rate）は税源移譲以後の年だけ。"
+                "それ以前は一次資料に到達できておらず null（rate 自体には出典がある）。"
+                "均等割の内訳は全年そろっている"
+            ),
             "rates_are_strings": "率は文字列。十進として読むこと（double にすると 1 円ずれる年がある）",
             "absent_tables": "制度が存在しない年はキー自体が無い（null は置かない）",
             "grades_are_shared": (
